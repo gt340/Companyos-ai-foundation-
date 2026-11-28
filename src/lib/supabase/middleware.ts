@@ -76,7 +76,13 @@ export async function updateSession(request: NextRequest) {
   // the current session hasn't completed it yet, keep them out of protected
   // routes until they do — while still letting them reach the challenge page itself.
   if (user && isVerified && isProtected) {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalError) {
+      return new NextResponse("Unable to verify your authentication assurance level. Please retry.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
       const url = request.nextUrl.clone();
       url.pathname = "/mfa-challenge";
@@ -102,7 +108,13 @@ export async function updateSession(request: NextRequest) {
   // Once fully verified (aal2 satisfied or not required), there's no reason
   // to sit on the challenge page — send them where they meant to go.
   if (user && isMfaChallengeRoute) {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: aal, error: aalError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aalError) {
+      return new NextResponse("Unable to verify your authentication assurance level. Please retry.", {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (!aal || aal.currentLevel === aal.nextLevel) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
