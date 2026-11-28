@@ -69,6 +69,8 @@ The README and progress report were updated on this branch to describe the curre
 
 The connected Supabase project currently reports 22 entries in `supabase_migrations.schema_migrations`. The repository contains only one committed Prisma migration directory (`20260811000000_init`). A read-only catalog query did not find a Prisma `_prisma_migrations` table in the inspected `public` or `supabase_migrations` schemas. This indicates that the live database has been managed through Supabase migration history while the repository carries a single Prisma baseline; the two histories are not currently a reproducible, aligned migration chain. The initial Prisma SQL itself says it mirrors the schema already applied directly to Supabase and instructs maintainers to mark it applied with `prisma migrate resolve`, not blindly replay it.
 
+A GitHub history query found no commits for `supabase/migrations`; the only committed Prisma migration history is the single baseline directory. The 22 Supabase migration names remain in the live migration ledger, but their SQL bodies are not present in the repository history inspected. They cannot safely be reconstructed from names alone; recovery must use retained developer workspaces, deployment/CI artifacts, backups, or another authoritative source and be verified against the live schema.
+
 Do not add task/workflow tables or alter the live schema until the authoritative schema source and migration history are reconciled. Do not run `prisma migrate deploy`, `prisma db push`, or Supabase migrations as part of this audit.
 
 ### Additional live-schema mismatch found on 2026-11-28
