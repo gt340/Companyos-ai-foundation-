@@ -74,6 +74,9 @@ export function assertAssistantToolRole(
   }
 
   if (role === "OWNER" || role === "ADMIN") return;
+  // Profile edits are scoped to the authenticated user, so even a Viewer may
+  // maintain their own profile without gaining access to company records.
+  if (toolName === "update_profile" && role === "VIEWER") return;
   if (role === "MEMBER" && MEMBER_MUTATIONS.has(toolName)) return;
 
   throw new Error("You don't have permission to perform this action. Your role does not allow this operation.");
