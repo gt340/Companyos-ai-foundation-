@@ -190,10 +190,10 @@ Do not implement the schema or worker until these gates are complete:
 
 1. Export and preserve the current Supabase schema, indexes, constraints, policies, functions, triggers and extensions as a read-only baseline.
 2. Obtain the SQL contents of all 22 recorded Supabase migrations and map each to its resulting schema changes.
-3. Compare the baseline and every migration against current `prisma/schema.prisma`.
+3. Compare the baseline and every migration against current `prisma/schema.prisma`. The live database currently has 56 public tables while Prisma maps 47; explicitly reconcile the nine unmodeled tables (`cloned_voices`, `knowledge_chunks`, `knowledge_documents`, `ownership_transfers`, `passkeys`, `user_security`, `user_sessions`, `voice_usage_logs`, `webauthn_challenges`) and determine whether each belongs in Prisma or intentionally uses a dedicated Supabase access layer.
 4. Determine whether the original Prisma migration is a historical baseline or a migration intended to be replayed. Its header says it mirrors a live schema and should be marked applied with `prisma migrate resolve`; do not execute it blindly.
 5. Decide and document the authoritative schema workflow: Prisma Migrate or Supabase CLI migrations. Avoid maintaining two independent histories.
-6. Reconcile migration metadata without altering live objects; prepare a reviewed recovery/baselining plan and test it against a disposable staging database.
+6. Audit grants, RLS policies, functions and service-role access for every table. RLS and SQL grants are separate controls; in particular, review the broad `anon`/`authenticated` table grants (including `TRUNCATE`) found on the nine unmodeled tables. Reconcile migration metadata without altering live objects; prepare a reviewed recovery/baselining plan and test it against a disposable staging database.
 7. Only then add task/workflow schema, migration tests and worker implementation.
 
 No `db push`, `prisma migrate deploy`, `prisma migrate resolve`, Supabase DDL, or production schema change is authorized by this design document.
