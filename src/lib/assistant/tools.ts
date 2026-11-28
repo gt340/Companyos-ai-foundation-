@@ -121,8 +121,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   {
     name: "generate_image",
     description:
-      "Generate a new image (poster, banner, illustration, etc.) from a text description. Returns an image the user can view and download. Does not change any company data, so it runs immediately without requiring confirmation.",
-    mutating: false,
+      "Generate a new image (poster, banner, illustration, etc.) from a text description. This consumes a paid AI generation service, so it always requires explicit confirmation before generation.",
+    mutating: true,
     parameters: {
       type: "object",
       properties: {
@@ -142,8 +142,8 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   {
     name: "edit_image",
     description:
-      "Edit the image the user just attached to this message (e.g. remove an object, change the background, adjust colors, add text). Only works when the user has attached an image in their current message — if no image is attached, this will fail. Does not change any company data, so it runs immediately without requiring confirmation.",
-    mutating: false,
+      "Edit the image the user just attached to this message (e.g. remove an object, change the background, adjust colors, add text). Only works when the user has attached an image in their current message — if no image is attached, this will fail. This consumes a paid AI generation service, so it always requires explicit confirmation before editing.",
+    mutating: true,
     parameters: {
       type: "object",
       properties: {
