@@ -83,6 +83,22 @@ This is a schema representation gap, not proof that the tables are unused or ins
 
 The live tables were previously confirmed to have RLS enabled. RLS being enabled does not, by itself, establish that every application access path is safe; review policies, grants, service-role usage, and direct database access separately.
 
+### Access-path and RLS review for the nine unmodeled tables
+
+The source tree confirms that several of these tables are accessed through Supabase clients rather than Prisma:
+- `knowledge_documents` and `knowledge_chunks` are accessed by knowledge-base routes and document processing. The processing/deletion paths use a service-role client, and the inspected upload/delete routes perform membership and knowledge-base role checks before privileged writes.
+- `passkeys` and `webauthn_challenges` are accessed by passkey registration and authentication routes. Registration uses the signed-in user's Supabase client; authentication lookup/verification uses a service-role client.
+- `ownership_transfers` is accessed through Supabase clients; the inspected initiation route verifies the current Owner, while acceptance checks the signed-in user's email against the transfer target.
+- `user_security` is accessed through the signed-in user's Supabase client. The inspected backup-code endpoint stores SHA-256 hashes and returns plaintext codes once.
+- `user_sessions` is written through a service-role client after passkey authentication.
+- Access paths for `cloned_voices` and `voice_usage_logs` were not established in the inspected routes and remain to be traced.
+
+Read-only policy inspection found RLS enabled on all nine tables. Seven have explicit policies: organization membership for the two knowledge tables; current-owner/target-user rules for ownership transfers; and user-self rules for passkeys, user security, sessions, and WebAuthn challenges. `cloned_voices` and `voice_usage_logs` have no policies, so ordinary roles are default-denied by RLS unless a privileged service path is used.
+
+A separate privilege query found that `anon` and `authenticated` have broad table privileges, including `TRUNCATE`, on all nine tables. RLS does not protect `TRUNCATE`. This is a least-privilege hardening concern, although this catalog result alone does not prove that the PostgREST Data API exposes a TRUNCATE operation or that an external caller can establish a direct database session as those roles. Verify connection paths and API exposure before deciding the appropriate privilege reduction. Do not revoke grants on the live database as part of this audit.
+
+The original Prisma baseline migration contains a comment claiming that enabling RLS locks tables out of the PostgREST/anon API surface. That statement is too broad: RLS governs row access, while SQL grants govern whether roles can reach tables. Keep the historical migration file unchanged; correct the documentation and address the grants only through a reviewed, forward migration after the full access model is understood.
+
 ## Recommended implementation order
 
 1. Reconcile Prisma and Supabase migration histories and establish one reproducible schema-change process.
