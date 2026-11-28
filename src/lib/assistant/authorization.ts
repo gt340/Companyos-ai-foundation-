@@ -66,6 +66,11 @@ export function assertAssistantToolRole(
     throw new Error("You don't have permission to perform this action. Your organization role is unknown.");
   }
 
+  // Ownership transfer is deliberately stricter than ordinary administration.
+  if (toolName === "initiate_ownership_transfer" && role !== "OWNER") {
+    throw new Error("You don\'t have permission to perform this action. Only the Owner can transfer ownership.");
+  }
+
   if (!mutating) {
     if (OWNER_ADMIN_ONLY.has(toolName) && role !== "OWNER" && role !== "ADMIN") {
       throw new Error("You don't have permission to perform this action. Only the Owner or Admins can do this.");
