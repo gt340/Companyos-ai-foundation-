@@ -10,6 +10,8 @@ import { extractFromUrl, cleanText } from "@/lib/knowledge/extract-text";
 import { processDocument } from "@/lib/knowledge/process-document";
 import { GOOGLE_TOOL_EXECUTORS } from "@/lib/google/gmail-calendar-tools";
 import type { RoleKey, MemoryType, LeadStatus, DealStatus, SalesTaskStatus, CommunicationChannel, CampaignStatus, ContentType, ContentStatus } from "@prisma/client";
+import { ASSISTANT_TOOLS } from "./tools";
+import { assertAssistantToolRole } from "./authorization";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY! });
 
@@ -34,8 +36,6 @@ interface ExecutorContext {
 }
 
 // ── PERMISSION GATING ────────────────────────────────────────────────
-import { ASSISTANT_TOOLS } from "./tools";
-import { assertAssistantToolRole } from "./authorization";
 
 function assertPermission(toolName: string, ctx: ExecutorContext) {
   const definition = ASSISTANT_TOOLS.find((tool) => tool.name === toolName);
