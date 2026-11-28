@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/security/redirect-path";
 import { registerSchema } from "@/lib/validations/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ function RegisterForm() {
 
   // When arriving via an invitation link (e.g. /register?redirectTo=/invitations/abc123),
   // send the confirmed user back to that invite instead of onboarding.
-  const redirectTo = searchParams.get("redirectTo") || "/onboarding";
+  const redirectTo = safeRedirectPath(searchParams.get("redirectTo"), "/onboarding");
 
   const [values, setValues] = React.useState({
     fullName: "",
