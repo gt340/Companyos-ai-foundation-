@@ -1,67 +1,73 @@
-# CompanyOS AI — Foundation Phase
+# CompanyOS AI
 
-The operating system for how your company runs. This repository contains the
-production foundation of CompanyOS AI: authentication, organization and
-company onboarding, role-based access control, dashboard shell, and the
-supporting Prisma/PostgreSQL schema. **AI agents are intentionally out of
-scope for this phase.**
+CompanyOS is an AI-assisted company operations platform. The current codebase includes organization management, role-based access control, a CEO assistant, CRM and sales operations, marketing capabilities, finance data models, approval workflows, executive reporting, and selected integrations.
+
+**Current product maturity:** this is not yet a complete autonomous company operating system. The CEO assistant is the primary operational AI interface. Agent records for Sales, Marketing and Finance do not, by themselves, represent independent workers. Company-wide task orchestration, durable workflow execution and independently running specialized agents remain planned work.
+
+## Current engineering status
+
+- Security and assistant-tool authorization hardening is in progress on the isolated branch `security/ceo-action-hardening`.
+- The current product gaps and audit scope are documented in [Current Product Status Audit](docs/CURRENT_PRODUCT_STATUS_AUDIT.md).
+- The proposed company-wide task and workflow architecture is documented in [Task and Workflow Engine Design](docs/COMPANY_TASK_WORKFLOW_ENGINE_DESIGN.md).
+- The historical foundation-phase report is retained in [Progress Report](PROGRESS_REPORT.md).
+
+No claim of production readiness or complete multi-agent orchestration should be inferred from the presence of agent records or assistant tools.
 
 ## Stack
 
-- Next.js 15 (App Router) + React 19 + TypeScript
-- Tailwind CSS + shadcn/ui (Radix primitives)
-- PostgreSQL + Prisma ORM
-- Supabase Auth (`@supabase/ssr`)
-- React Query, Zod, Docker
+- Next.js 15 (App Router), React 19, TypeScript
+- Tailwind CSS and shadcn/ui
+- PostgreSQL and Prisma ORM
+- Supabase Auth
+- React Query, Zod
 
-## Getting started
+## Local development
 
-```bash
-cp .env.example .env.local     # fill in Supabase + database values
-npm install
-npx prisma generate
-npx prisma migrate dev --name init
-npm run db:seed                # seeds the RBAC permission catalog
-npm run dev
-```
+1. Install the dependencies:
+   ```bash
+   npm install
+   ```
+2. Configure local environment variables using `.env.example`.
+3. Generate the Prisma client:
+   ```bash
+   npx prisma generate
+   ```
+4. Start the development server:
+   ```bash
+   npm run dev
+   ```
 
 The app runs at `http://localhost:3000`.
 
-### Running with Docker
+### Database migration warning
 
-```bash
-cp .env.example .env           # docker-compose reads .env, not .env.local
-docker compose up --build
-```
+Do not run `npx prisma migrate dev`, `npx prisma migrate deploy`, `npx prisma db push`, or Supabase DDL commands against the connected CompanyOS Supabase project until the migration history has been reconciled and a reviewed migration plan has been approved.
 
-This starts a PostgreSQL container and the app container together. Run
-migrations against it once with `docker compose exec app npx prisma migrate deploy`.
+The connected Supabase project records 22 migrations, while this repository currently contains one Prisma migration directory. The existing initial Prisma migration is documented as a historical baseline intended to be marked applied, not blindly replayed against a live database. See the migration constraints in [Current Product Status Audit](docs/CURRENT_PRODUCT_STATUS_AUDIT.md) and [Task and Workflow Engine Design](docs/COMPANY_TASK_WORKFLOW_ENGINE_DESIGN.md).
 
-### Supabase setup
+For isolated local development, use a disposable local PostgreSQL database and a separately reviewed migration workflow. Never point a local reset or migration command at production credentials.
 
-1. Create a project at supabase.com.
-2. Copy the project URL and anon key into `NEXT_PUBLIC_SUPABASE_URL` /
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-3. Under Authentication → URL Configuration, set the redirect URL to
-   `<your-app-url>/api/auth/callback`.
-4. Point `DATABASE_URL` / `DIRECT_URL` at your own PostgreSQL instance (or
-   Supabase's Postgres connection string) — Prisma owns the application
-   schema independently of Supabase's `auth` schema.
+## Docker
+
+The Docker Compose configuration starts a local PostgreSQL container and the application. Before applying migrations, confirm that the configured database is the disposable local database and that the migration chain has been reviewed.
 
 ## Project structure
 
-See `PROGRESS_REPORT.md` for the full breakdown of what's implemented,
-the database schema, and the recommended next phase.
+- `src/app/`: application pages and API routes
+- `src/lib/assistant/`: CEO assistant tools, execution and authorization
+- `src/lib/integrations/`: integration registry and permission checks
+- `prisma/schema.prisma`: application data model
+- `docs/`: product audits and architecture designs
 
-## Scripts
+## Useful scripts
 
-| Command                  | Description                              |
-| ------------------------ | ----------------------------------------- |
-| `npm run dev`             | Start the dev server                      |
-| `npm run build`           | Production build                          |
-| `npm run lint`            | ESLint                                    |
-| `npm run format`          | Prettier — write                          |
-| `npm run type-check`      | `tsc --noEmit`                            |
-| `npm run prisma:migrate`  | Create/apply a dev migration              |
-| `npm run prisma:studio`   | Open Prisma Studio                        |
-| `npm run db:seed`         | Seed the permission catalog               |
+| Command | Description |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build the application |
+| `npm run lint` | Run ESLint |
+| `npm run format` | Run Prettier |
+| `npm run type-check` | Run TypeScript checks |
+| `npm run prisma:migrate` | Prisma migration script — use only with a reviewed, isolated database |
+| `npm run prisma:studio` | Open Prisma Studio |
+| `npm run db:seed` | Seed the RBAC permission catalog |
