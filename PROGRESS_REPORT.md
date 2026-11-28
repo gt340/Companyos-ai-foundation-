@@ -1,183 +1,79 @@
-# CompanyOS AI — Project Progress Report
+# CompanyOS AI — Historical Foundation Report and Current Status
 
-**Phase:** Foundation
-**Status:** Complete — stopped per scope (no AI agents built)
-**Date:** July 31, 2026
+**Original report date:** July 31, 2026  
+**Original phase:** Foundation  
+**Document status:** Historical foundation notes; not a current production-readiness report.
 
----
+This file preserves the original foundation-phase scope and records the current status so that the old statement that AI agents were out of scope is not mistaken for the state of the repository today.
 
-## 1. Features completed
+## 1. Original foundation delivered
 
-### Architecture & tooling
-- Next.js 15 (App Router) + React 19 + TypeScript, strict mode, path aliases (`@/*`)
-- Tailwind CSS with a custom design-token system (light/dark, HSL CSS variables)
-- shadcn/ui component set (New York style) built on Radix primitives
-- ESLint (`next/core-web-vitals` + Prettier integration) and Prettier (with Tailwind class sorting)
-- Prisma ORM configured for PostgreSQL, with a seed script for the RBAC permission catalog
-- Docker: multi-stage production `Dockerfile` + `docker-compose.yml` (Postgres + app)
-- `.env.example` covering app, database, Supabase, and security variables
+The initial foundation work established:
+- Next.js App Router, React, TypeScript, Tailwind and shadcn/ui.
+- Supabase Auth integration and application-side user profiles.
+- Organization onboarding, membership, invitations, teams and role-based access control.
+- Dashboard, settings, profile, notifications and activity-log surfaces.
+- Prisma/PostgreSQL data models and a local Docker development setup.
 
-### Authentication (Supabase Auth)
-- Browser client, server client, and middleware session-refresh helper (`@supabase/ssr`)
-- Route protection in `middleware.ts`: unauthenticated users are redirected off protected
-  routes; authenticated users are redirected off auth routes
-- Auth callback route (`/api/auth/callback`) that exchanges the code and mirrors the
-  Supabase user into the app's `User` table
-- Pages: Login, Register, Forgot Password, Verify Email — all with Zod-validated forms,
-  loading states, and toast feedback
+The initial foundation report described AI agents as out of scope at that time. That is historical, not current.
 
-### Pages delivered
-| Page | Route | Notes |
-|---|---|---|
-| Landing | `/` | Hero, features, how it works, pricing, testimonials, FAQ, footer |
-| Login | `/login` | |
-| Register | `/register` | |
-| Forgot Password | `/forgot-password` | |
-| Verify Email | `/verify-email` | Resend action |
-| Dashboard | `/dashboard` | Stat cards, quick actions, recent activity |
-| Settings | `/settings` | Tabs: Organization, Members, Security, Notifications |
-| Profile | `/profile` | Editable personal info form |
-| Company Onboarding | `/onboarding` | 5-step wizard, all requested fields |
-| Billing | `/billing` | Placeholder, explicitly labeled as not yet connected |
-| Notifications | `/notifications` | Server-rendered from `Notification` table |
-| Activity Logs | `/activity-logs` | Server-rendered from `ActivityLog` table |
+## 2. Capabilities added after the foundation phase
 
-### Landing page
-Apple-quality visual direction built around an "operating system" concept
-(signature element: a boot-sequence status panel in the hero). Includes scroll
-sections for Hero, Features, How it works, Pricing, Testimonials, FAQ, and
-Footer; dark mode via `next-themes`; motion via Tailwind keyframes with
-`prefers-reduced-motion` respected; fully responsive.
+The current repository has since grown to include:
+- CEO assistant chat and registered assistant tools.
+- Agent records and persistent agent memory.
+- Executive report and strategic analysis capabilities.
+- CRM and Sales operations: leads, contacts, deals, sales-specific tasks, follow-ups and communication logs.
+- Marketing operations: marketing profiles, campaigns, content items and competitor records.
+- Finance-related data models: accounts, suppliers, categories, transactions, invoices, payments, refunds, budgets and approval thresholds.
+- Signed, database-backed action approvals.
+- Google and other integration foundations.
 
-### Dashboard
-Sidebar navigation, top bar with global search input, notifications bell,
-profile dropdown (sign out, profile, settings), and a workspace switcher for
-multi-organization accounts. Dashboard home shows stat cards, a quick-actions
-panel, and a recent-activity feed with an empty state.
+These are code-level capabilities. Their presence does not mean every department has a fully autonomous worker or every dashboard panel is connected to live operational data.
 
-### Company onboarding wizard
-Five steps collecting every requested field: Company Name, Industry, Website,
-Business Size, Employees, Products, Services, Mission, Vision, Goals, Target
-Customers, Competitors, Brand Voice, and Company Documents (file upload UI).
-Each step validates with Zod before advancing; final submit calls
-`POST /api/onboarding`, which auto-provisions an organization if the user
-doesn't have one yet, upserts the `Company` record, and writes an activity
-log entry.
+## 3. Current product maturity
 
-### Security
-- Role-Based Access Control: four system roles (Owner, Admin, Member, Viewer)
-  seeded per organization, each mapped to a fixed permission set
-  (`src/lib/rbac.ts`, `prisma/seed.ts`)
-- `hasPermission()` / `getMembership()` helpers for server-side authorization checks
-- Protected routes enforced in middleware, independently re-checked in the
-  dashboard layout (Server Component)
-- Session management via Supabase's httpOnly cookie-based sessions, refreshed
-  on every request by middleware
-- Security headers set in `next.config.mjs` (X-Frame-Options, X-Content-Type-Options,
-  Referrer-Policy, Permissions-Policy)
-- All inputs validated with Zod on both client and API-route boundaries
-- `CSRF_SECRET` reserved in environment configuration for the token-based CSRF
-  protection to be wired into mutating routes in the next phase
+CompanyOS currently has a CEO assistant as its primary operational AI interface. Sales and Marketing capabilities are primarily exposed as tools within that assistant flow. The existence of Sales, Marketing and Finance agent records does not mean those agents independently consume tasks, execute work, and return verified results.
 
----
+Confirmed gaps include:
+- No general company-wide task model and lifecycle; the existing `SalesTask` is sales-specific.
+- No durable company-wide workflow/run engine.
+- Agent-to-agent messaging stores memory and does not itself activate a worker or prove delegation.
+- Finance models exist, but finance operations are not yet exposed as a complete operational assistant toolset.
+- Some executive dashboard panels are disconnected or placeholders.
+- The schema/migration process is not yet reconciled between the repository's Prisma migration directory and the connected Supabase migration history.
 
-## 2. Files created
+The current audit is maintained in [docs/CURRENT_PRODUCT_STATUS_AUDIT.md](docs/CURRENT_PRODUCT_STATUS_AUDIT.md). The proposed task and workflow architecture is maintained in [docs/COMPANY_TASK_WORKFLOW_ENGINE_DESIGN.md](docs/COMPANY_TASK_WORKFLOW_ENGINE_DESIGN.md).
 
-```
-companyos-ai/
-├── .env.example
-├── .eslintrc.json
-├── .gitignore
-├── .prettierrc / .prettierignore
-├── Dockerfile
-├── docker-compose.yml
-├── README.md
-├── PROGRESS_REPORT.md
-├── components.json
-├── next.config.mjs
-├── package.json
-├── postcss.config.mjs
-├── tailwind.config.ts
-├── tsconfig.json
-├── prisma/
-│   ├── schema.prisma
-│   └── seed.ts
-└── src/
-    ├── middleware.ts
-    ├── app/
-    │   ├── layout.tsx, globals.css, page.tsx (landing)
-    │   ├── (auth)/layout.tsx + login, register, forgot-password, verify-email
-    │   ├── (dashboard)/layout.tsx + dashboard, settings, profile, onboarding,
-    │   │   billing, notifications, activity-logs
-    │   └── api/auth/callback, api/organizations, api/onboarding,
-    │       api/notifications, api/activity-logs
-    ├── components/
-    │   ├── ui/ (button, input, textarea, label, card, badge, separator, avatar,
-    │   │   dropdown-menu, dialog, tabs, select, switch, progress, skeleton,
-    │   │   toast, toaster)
-    │   ├── layout/ (sidebar, topbar, dashboard-shell)
-    │   ├── landing/ (navbar, hero, features, how-it-works, pricing,
-    │   │   testimonials, faq, cta, footer)
-    │   ├── dashboard/ (workspace-switcher, stat-card, quick-actions, recent-activity)
-    │   ├── onboarding/ (onboarding-wizard)
-    │   └── shared/ (logo, theme-toggle, page-header, empty-state)
-    ├── lib/ (utils, prisma, rbac, supabase/client, supabase/server,
-    │   supabase/middleware, validations/auth, validations/onboarding,
-    │   validations/organization)
-    ├── providers/ (theme-provider, query-provider)
-    ├── hooks/ (use-toast, use-current-user)
-    └── types/ (index)
-```
+## 4. Security and reliability work
 
-129 files total, zero placeholder or TODO markers.
+An isolated engineering branch, `security/ceo-action-hardening`, contains ongoing work for:
+- Centralized assistant-tool role authorization.
+- Fail-closed handling of unknown or malformed roles.
+- Owner-only ownership transfer.
+- Explicit confirmation for paid image generation/editing and other classified mutations.
+- Authorization checks before approval proposals and again at execution.
+- Prevention of unapproved parallel tool calls being silently dropped.
 
----
+CI runs must be checked against the latest branch commit. A passing test run is not a complete security sign-off or production-readiness certification.
 
-## 3. Database schema (Prisma / PostgreSQL)
+## 5. Database migration safety
 
-**Identity & tenancy**
-- `User` — app-side profile mirroring Supabase `auth.users`
-- `Organization` — tenant root, owns everything below
-- `OrganizationSettings` — brand voice, notification toggles, 2FA requirement
+The connected Supabase project records 22 migration entries. The repository currently contains one Prisma migration directory, whose SQL header describes it as a baseline mirroring a schema already applied directly to the live Supabase project. Its comments instruct maintainers to mark it applied with `prisma migrate resolve`, rather than blindly replay it.
 
-**Company profile**
-- `Company` — one-to-one with `Organization`; all onboarding fields
-- `CompanyDocument` — uploaded reference files
+Do not run `prisma migrate dev`, `prisma migrate deploy`, `prisma db push`, or Supabase DDL against the connected project until the complete migration history and current schema have been reconciled and a reviewed recovery/baselining plan has been tested on a disposable database.
 
-**People**
-- `Team`, `TeamMember`
-- `Membership` — join table between `User` and `Organization`, carries a `Role`
-- `Invitation` — pending/accepted/declined/expired/revoked, tokenized
+## 6. Recommended next work
 
-**RBAC**
-- `Role` — per-organization, keyed `OWNER | ADMIN | MEMBER | VIEWER`
-- `Permission` — global catalog (e.g. `company.edit`, `billing.manage`)
-- `RolePermission` — join table
+1. Reconstruct and reconcile the Prisma/Supabase migration history.
+2. Implement a generic company-wide task model, task state machine, event history and attempt tracking.
+3. Add durable worker execution with atomic claims, leases, idempotency, retries and evidence-bearing results.
+4. Make the CEO orchestrate real tasks and report verified outcomes.
+5. Activate specialized department workers only after each has a real runtime, scoped tools, approval rules and end-to-end tests.
+6. Add Finance read-only reporting first, then controlled writes with approval thresholds and immutable audit history.
+7. Connect dashboard metrics to real organization-scoped data.
+8. Keep user-facing documentation aligned with implemented behavior.
 
-**Observability**
-- `ActivityLog` — categorized, actor-attributed, JSON metadata, IP/user-agent
-- `Notification` — typed, read/unread, optional action URL
+## 7. Release boundary
 
-All child tables cascade-delete from `Organization`, and every tenant-scoped
-model carries an `organizationId` foreign key with an index, so data is
-isolated per organization at the schema level.
-
----
-
-## 4. Next recommended phase
-
-**Phase 2 — AI Agents & Workflow Engine** (explicitly out of scope for this phase):
-1. Agent framework: a scoped runtime that reads from the `Company` profile
-   built in onboarding (mission, products, brand voice, etc.)
-2. Workflow/automation engine wired to the existing `ActivityLog` and
-   `Notification` models
-3. Billing integration (Stripe) to replace the `/billing` placeholder
-4. Real file storage for `CompanyDocument` uploads (currently UI-only)
-5. Invitation email delivery + accept/decline flow against the existing
-   `Invitation` model
-6. CSRF token enforcement on mutating API routes using the reserved
-   `CSRF_SECRET`
-7. Automated test suite (unit + integration) before production rollout
-
-This phase is stopped here, as instructed. No further work will proceed
-automatically.
+The audit and design documents do not authorize production deployment, merging, live external actions, or database migrations. All implementation must remain isolated until explicitly reviewed and approved.
