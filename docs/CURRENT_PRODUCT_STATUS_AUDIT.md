@@ -47,9 +47,9 @@ Finance data models and prompt templates exist, but the assistant has no complet
 
 Some executive dashboard sections are placeholders or explicitly disconnected from their underlying data. KPI, sales, and financial panels must be connected to actual organization-scoped records before they can be treated as operational reporting.
 
-### 5. Documentation is stale
+### 5. Documentation was stale; branch updates now correct it
 
-The README still describes AI agents as out of scope. The progress report describes the old foundation phase as complete and AI agents as unbuilt. Those descriptions no longer reflect the current source tree.
+The README and progress report were updated on this branch to describe the current product maturity and explicitly warn against unreviewed database migrations. The task/workflow design is documented separately. These documentation changes are not yet a production release.
 
 ## Security and reliability work completed on this branch
 
@@ -67,9 +67,21 @@ The README still describes AI agents as out of scope. The progress report descri
 
 ## Database migration constraint
 
-The connected Supabase project currently reports 22 entries in `supabase_migrations.schema_migrations`. The repository contains only one committed Prisma migration directory (`20260811000000_init`). A read-only catalog query did not find a Prisma `_prisma_migrations` table in the inspected `public` or `supabase_migrations` schemas. This indicates that the live database has been managed through Supabase migration history while the repository carries a single Prisma baseline; the two histories are not currently a reproducible, aligned migration chain.
+The connected Supabase project currently reports 22 entries in `supabase_migrations.schema_migrations`. The repository contains only one committed Prisma migration directory (`20260811000000_init`). A read-only catalog query did not find a Prisma `_prisma_migrations` table in the inspected `public` or `supabase_migrations` schemas. This indicates that the live database has been managed through Supabase migration history while the repository carries a single Prisma baseline; the two histories are not currently a reproducible, aligned migration chain. The initial Prisma SQL itself says it mirrors the schema already applied directly to Supabase and instructs maintainers to mark it applied with `prisma migrate resolve`, not blindly replay it.
 
 Do not add task/workflow tables or alter the live schema until the authoritative schema source and migration history are reconciled. Do not run `prisma migrate deploy`, `prisma db push`, or Supabase migrations as part of this audit.
+
+### Additional live-schema mismatch found on 2026-11-28
+
+A read-only comparison of `information_schema.tables` with `@@map` entries in the current Prisma schema found:
+- 56 base tables in the live `public` schema.
+- 47 mapped Prisma models.
+- 9 live tables with no corresponding Prisma model: `cloned_voices`, `knowledge_chunks`, `knowledge_documents`, `ownership_transfers`, `passkeys`, `user_security`, `user_sessions`, `voice_usage_logs`, and `webauthn_challenges`.
+- No Prisma model mapped to a table that was absent from the live `public` schema in this comparison.
+
+This is a schema representation gap, not proof that the tables are unused or insecure. Some may be accessed through raw SQL or dedicated service code. That must be verified before adding models or changing their structures. In particular, `user_security` stores two-factor secrets and backup codes, while `passkeys` stores credential public keys and counters; their access paths and authorization controls require explicit review.
+
+The live tables were previously confirmed to have RLS enabled. RLS being enabled does not, by itself, establish that every application access path is safe; review policies, grants, service-role usage, and direct database access separately.
 
 ## Recommended implementation order
 
