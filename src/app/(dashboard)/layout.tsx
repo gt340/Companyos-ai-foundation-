@@ -8,11 +8,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Belt-and-suspenders: middleware already redirects unauthenticated
-  // requests, but Server Components guard independently in case this
-  // layout is ever reached through a path middleware doesn't cover.
   if (!user) {
     redirect("/login");
+  }
+
+  // Defense in depth: middleware enforces MFA on known dashboard paths.
+  // Keep this route-group guard so newly added dashboard pages cannot omit
+  // the AAL2 check simply because their path was not added to middleware.
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    redirect("/mfa-challenge?redirectTo=/dashboard");
   }
 
   return <DashboardShell>{children}</DashboardShell>;
