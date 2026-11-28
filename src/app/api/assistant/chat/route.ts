@@ -13,6 +13,7 @@ import {
   executeTool,
 } from "@/lib/assistant/tool-executors";
 import { createActionApprovalToken } from "@/lib/assistant/action-approval";
+import { assertAssistantToolRole } from "@/lib/assistant/authorization";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -186,6 +187,11 @@ export async function POST(req: Request) {
           );
 
           if (mutatingCall) {
+            // Reject unauthorized proposals before creating a pending approval
+            // record or showing a confirmation card. executeTool repeats this
+            // check at execution time as the final enforcement boundary.
+            assertAssistantToolRole(mutatingCall.name, ctx.role, true);
+
             let parsedArgs: unknown = {};
             try {
               parsedArgs = JSON.parse(mutatingCall.args || "{}");
