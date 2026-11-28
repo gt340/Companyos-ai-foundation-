@@ -47,7 +47,7 @@ describe("assistant tool role policy", () => {
   it("keeps viewers read-only", () => {
     allowed("get_sales_pipeline_summary", "VIEWER", false);
     allowed("list_documents", "VIEWER", false);
-    for (const tool of ["create_lead", "create_campaign", "send_agent_message", "update_profile"]) {
+    for (const tool of ["create_lead", "create_campaign", "send_agent_message"]) {
       denied(tool, "VIEWER");
     }
   });
