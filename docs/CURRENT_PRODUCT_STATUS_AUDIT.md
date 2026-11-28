@@ -91,7 +91,7 @@ The source tree confirms that several of these tables are accessed through Supab
 - `ownership_transfers` is accessed through Supabase clients; the inspected initiation route verifies the current Owner, while acceptance checks the signed-in user's email against the transfer target.
 - `user_security` is accessed through the signed-in user's Supabase client. The inspected backup-code endpoint stores SHA-256 hashes and returns plaintext codes once.
 - `user_sessions` is written through a service-role client after passkey authentication.
-- Access paths for `cloned_voices` and `voice_usage_logs` were not established in the inspected routes and remain to be traced.
+- A repository-tree and source review of the assistant tool registry, tool executors, and integration registry found no application references to `cloned_voices` or `voice_usage_logs`; no matching Supabase Edge Functions, PostgreSQL triggers, or PostgreSQL functions were found in the live project either. These tables currently appear unowned/orphaned by the inspected application, but that is not proof that no external client or separately deployed service uses them. Keep them default-denied, identify any external consumers and data-retention obligations, and only then decide whether to model, retain, or retire them.
 
 Read-only policy inspection found RLS enabled on all nine tables. Seven have explicit policies: organization membership for the two knowledge tables; current-owner/target-user rules for ownership transfers; and user-self rules for passkeys, user security, sessions, and WebAuthn challenges. `cloned_voices` and `voice_usage_logs` have no policies, so ordinary roles are default-denied by RLS unless a privileged service path is used.
 
