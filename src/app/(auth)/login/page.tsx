@@ -83,13 +83,13 @@ function LoginForm() {
         <GoogleSignInButton redirectTo={redirectTo} />
       </div>
       <div className="mt-3">
-        <MicrosoftSignInButton redirectTo={searchParams.get("redirectTo") ?? undefined} />
+        <MicrosoftSignInButton redirectTo={redirectTo} />
       </div>
       <div className="mt-3">
-        <GitHubSignInButton redirectTo={searchParams.get("redirectTo") ?? undefined} />
+        <GitHubSignInButton redirectTo={redirectTo} />
       </div>
       <div className="mt-3">
-        <PasskeySignInButton redirectTo={searchParams.get("redirectTo") ?? undefined} />
+        <PasskeySignInButton redirectTo={redirectTo} />
       </div>
 
       <div className="my-6 flex items-center gap-3">
@@ -158,7 +158,7 @@ function LoginForm() {
           </Button>
         </form>
       ) : (
-        <MagicLinkForm redirectTo={searchParams.get("redirectTo") ?? undefined} />
+        <MagicLinkForm redirectTo={redirectTo} />
       )}
 
       <p className="mt-8 text-center text-sm text-muted-foreground">
