@@ -983,7 +983,7 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   {
     name: "send_agent_message",
     description: "Record a note from one agent function to another (e.g. the Marketing function flagging a campaign insight the CEO should know, the Sales function flagging a pipeline issue, or the CEO directing another function to investigate or act on something). Saved to the receiving function's memory so it carries into future conversations and reports. Does not change company data, so it runs immediately without requiring confirmation.",
-    mutating: false,
+    mutating: true,
     parameters: {
       type: "object",
       properties: {
