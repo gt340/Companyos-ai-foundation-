@@ -34,42 +34,13 @@ interface ExecutorContext {
 }
 
 // ── PERMISSION GATING ────────────────────────────────────────────────
-// Tools not listed here are allowed for any role (e.g. read-only tools,
-// and update_profile since that only affects the confirming user).
-const TOOL_MIN_ROLES: Record<string, RoleKey[]> = {
-  generate_image: ["OWNER", "ADMIN"],
-  edit_image: ["OWNER", "ADMIN"],
-  invite_member: ["OWNER", "ADMIN"],
-  change_member_role: ["OWNER", "ADMIN"],
-  // Deliberately OWNER only — matches the real transfer-ownership/initiate
-  // endpoint's own rule, and is double-checked directly against
-  // Organization.ownerId inside the executor below (not just the Role
-  // label), since keeping those in sync is the whole point of this tool.
-  initiate_ownership_transfer: ["OWNER"],
-  update_organization_name: ["OWNER", "ADMIN"],
-  update_security_settings: ["OWNER", "ADMIN"],
-  update_notification_settings: ["OWNER", "ADMIN"],
-  create_knowledge_document: ["OWNER", "ADMIN"],
-  create_document_draft: ["OWNER", "ADMIN"],
-  update_document_content: ["OWNER", "ADMIN"],
-  delete_knowledge_document: ["OWNER", "ADMIN"],
-  generate_executive_report: ["OWNER", "ADMIN"],
-  generate_strategic_plan: ["OWNER", "ADMIN"],
-  generate_risk_analysis: ["OWNER", "ADMIN"],
-  remember_ceo_insight: ["OWNER", "ADMIN"],
-};
+import { ASSISTANT_TOOLS } from "./tools";
+import { assertAssistantToolRole } from "./authorization";
 
 function assertPermission(toolName: string, ctx: ExecutorContext) {
-  const allowedRoles = TOOL_MIN_ROLES[toolName];
-  if (!allowedRoles) return; // no restriction for this tool
-
-  if (!allowedRoles.includes(ctx.role)) {
-    throw new Error(
-      `You don't have permission to approve this action. Only ${allowedRoles
-        .map((r) => (r === "OWNER" ? "the Owner" : r.charAt(0) + r.slice(1).toLowerCase() + "s"))
-        .join(" or ")} can do this — your role is ${ctx.role}.`
-    );
-  }
+  const definition = ASSISTANT_TOOLS.find((tool) => tool.name === toolName);
+  if (!definition) throw new Error(`Unknown tool: ${toolName}`);
+  assertAssistantToolRole(toolName, ctx.role, definition.mutating);
 }
 
 // ── CEO AGENT FOUNDATION: prompt templates + agent seeding ─────────────
