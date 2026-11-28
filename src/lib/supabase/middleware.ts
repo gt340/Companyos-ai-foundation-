@@ -59,6 +59,25 @@ export async function updateSession(request: NextRequest) {
 
   const isVerified = Boolean(user?.email_confirmed_at);
 
+  if (!user && isMfaChallengeRoute) {
+    const url = request.nextUrl.clone();
+    const intendedPath = request.nextUrl.searchParams.get("redirectTo") ?? "/dashboard";
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set(
+      "redirectTo",
+      `/mfa-challenge?redirectTo=${encodeURIComponent(intendedPath)}`,
+    );
+    return NextResponse.redirect(url);
+  }
+
+  if (user && !isVerified && isMfaChallengeRoute) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/verify-email";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   if (!user && isProtected) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
