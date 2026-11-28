@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/security/redirect-path";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
@@ -16,7 +17,7 @@ function ConfirmForm() {
   const [expired, setExpired] = React.useState(false);
 
   const code = searchParams.get("code");
-  const redirectTo = searchParams.get("redirectTo") || "/onboarding";
+  const redirectTo = safeRedirectPath(searchParams.get("redirectTo"), "/onboarding");
 
   async function handleConfirm() {
     if (!code) return;
