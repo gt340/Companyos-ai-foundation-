@@ -121,6 +121,10 @@ export async function POST(req: Request) {
             messages,
             tools: ALL_TOOL_DEFINITIONS,
             tool_choice: "auto",
+            // The approval protocol currently creates one approval record and
+            // confirmation card per turn. Disable parallel calls so a model
+            // response cannot silently drop additional tool calls in a batch.
+            parallel_tool_calls: false,
             stream: true,
           });
 
@@ -218,9 +222,9 @@ export async function POST(req: Request) {
             return;
           }
 
-          // All calls in this batch are read-only (this includes
-          // generate_image / edit_image) — execute each and feed results
-          // back in.
+          // All calls in this batch are read-only — execute each and feed
+          // results back in. Parallel calls are disabled above because the
+          // approval protocol handles one proposed mutation per turn.
           for (const tc of toolCalls) {
             let parsedArgs: unknown = {};
             try {
