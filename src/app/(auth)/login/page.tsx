@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeRedirectPath } from "@/lib/security/redirect-path";
 import { loginSchema, type LoginInput } from "@/lib/validations/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const redirectTo = safeRedirectPath(searchParams.get("redirectTo"), "/dashboard");
 
   React.useEffect(() => {
     const error = searchParams.get("error");
@@ -68,7 +70,6 @@ function LoginForm() {
       });
     }
 
-    const redirectTo = searchParams.get("redirectTo") || "/dashboard";
     router.push(redirectTo);
     router.refresh();
   }
@@ -79,7 +80,7 @@ function LoginForm() {
       <p className="mt-1 text-sm text-muted-foreground">Welcome back. Enter your details to continue.</p>
 
       <div className="mt-8">
-        <GoogleSignInButton redirectTo={searchParams.get("redirectTo") ?? undefined} />
+        <GoogleSignInButton redirectTo={redirectTo} />
       </div>
       <div className="mt-3">
         <MicrosoftSignInButton redirectTo={searchParams.get("redirectTo") ?? undefined} />
