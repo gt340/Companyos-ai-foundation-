@@ -118,7 +118,7 @@ Branch remediation:
 
 A separate recovery-UX defect was found: the settings UI generated custom backup codes and told users they could use them if they lost their authenticator, but no code-redemption endpoint existed. Current Supabase Auth documentation states that it does not issue recovery codes and recommends registering a second TOTP factor instead ([Supabase MFA documentation](https://supabase.com/docs/guides/platform/multi-factor-authentication)). The branch now removes the unsupported custom backup-code endpoint and changes the settings UI to support registering an additional authenticator factor. The database's legacy `user_security.backupCodes` column is not dropped or modified; schema cleanup must wait for migration reconciliation.
 
-The branch's latest completed CI run passed unit tests and TypeScript for the validated redirect changes. Subsequent MFA fail-closed changes are awaiting their own CI run and still require end-to-end testing across password, magic-link, OAuth, and passkey sign-in, including direct navigation to every dashboard route.
+CI run `46186035289` passed unit tests and TypeScript for the MFA fail-closed middleware/layout changes and authenticated MFA-challenge routing. CI run `46185788685` passed the consistent internal-redirect validation across login methods. These are code-level checks, not end-to-end proof; real password, magic-link, OAuth, and passkey sign-in flows still require staging verification, including direct navigation to every dashboard route.
  
 ## Recommended implementation order
 
