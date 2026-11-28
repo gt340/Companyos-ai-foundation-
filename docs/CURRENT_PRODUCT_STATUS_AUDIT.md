@@ -106,12 +106,15 @@ A code-path review found that middleware originally enforced the AAL2 challenge 
 Branch remediation:
 - Expanded the middleware protected-route matcher to cover every current dashboard page path.
 - Added a second AAL2 check in the shared dashboard layout as defense in depth for future pages.
+- Both middleware and dashboard layout now fail closed if Supabase returns an error while checking the session's assurance level; the middleware responds with a non-cacheable 503 instead of allowing the protected request through.
+- The MFA challenge route now requires an authenticated, email-verified user and returns a non-cacheable 503 if its AAL check fails.
 - Added unit tests for protected and unprotected route classification.
 - Updated the MFA challenge page to let users select among multiple verified TOTP factors and to constrain its post-verification redirect to a same-origin path.
+- Applied validated internal redirect destinations consistently across password, Google, Microsoft, GitHub, passkey, and magic-link sign-in flows to prevent open redirects.
 
 A separate recovery-UX defect was found: the settings UI generated custom backup codes and told users they could use them if they lost their authenticator, but no code-redemption endpoint existed. Current Supabase Auth documentation states that it does not issue recovery codes and recommends registering a second TOTP factor instead ([Supabase MFA documentation](https://supabase.com/docs/guides/platform/multi-factor-authentication)). The branch now removes the unsupported custom backup-code endpoint and changes the settings UI to support registering an additional authenticator factor. The database's legacy `user_security.backupCodes` column is not dropped or modified; schema cleanup must wait for migration reconciliation.
 
-These code changes are awaiting CI and still require end-to-end testing across password, magic-link, OAuth, and passkey sign-in, including direct navigation to every dashboard route.
+The branch's latest completed CI run passed unit tests and TypeScript for the validated redirect changes. Subsequent MFA fail-closed changes are awaiting their own CI run and still require end-to-end testing across password, magic-link, OAuth, and passkey sign-in, including direct navigation to every dashboard route.
  
 ## Recommended implementation order
 
