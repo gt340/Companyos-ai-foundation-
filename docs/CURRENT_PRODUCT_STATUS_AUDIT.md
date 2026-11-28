@@ -67,7 +67,7 @@ The README still describes AI agents as out of scope. The progress report descri
 
 ## Database migration constraint
 
-The repository's Prisma migration history and the Supabase migration history were previously found to differ materially. The repository contains only one committed Prisma migration while the connected Supabase project reports 22 migration records.
+The connected Supabase project currently reports 22 entries in `supabase_migrations.schema_migrations`. The repository contains only one committed Prisma migration directory (`20260811000000_init`). A read-only catalog query did not find a Prisma `_prisma_migrations` table in the inspected `public` or `supabase_migrations` schemas. This indicates that the live database has been managed through Supabase migration history while the repository carries a single Prisma baseline; the two histories are not currently a reproducible, aligned migration chain.
 
 Do not add task/workflow tables or alter the live schema until the authoritative schema source and migration history are reconciled. Do not run `prisma migrate deploy`, `prisma db push`, or Supabase migrations as part of this audit.
 
