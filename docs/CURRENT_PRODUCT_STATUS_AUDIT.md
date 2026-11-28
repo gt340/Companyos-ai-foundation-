@@ -99,6 +99,20 @@ A separate privilege query found that `anon` and `authenticated` have broad tabl
 
 The original Prisma baseline migration contains a comment claiming that enabling RLS locks tables out of the PostgREST/anon API surface. That statement is too broad: RLS governs row access, while SQL grants govern whether roles can reach tables. Keep the historical migration file unchanged; correct the documentation and address the grants only through a reviewed, forward migration after the full access model is understood.
 
+### MFA enforcement and recovery UX review
+
+A code-path review found that middleware originally enforced the AAL2 challenge only for a subset of dashboard routes. The dashboard route-group layout independently checked authentication but did not check the MFA assurance level. Routes such as `/sales`, `/marketing`, `/executive`, `/assistant`, `/integrations`, and `/knowledge` could therefore bypass the middleware's MFA redirect if visited directly by a signed-in AAL1 session.
+
+Branch remediation:
+- Expanded the middleware protected-route matcher to cover every current dashboard page path.
+- Added a second AAL2 check in the shared dashboard layout as defense in depth for future pages.
+- Added unit tests for protected and unprotected route classification.
+- Updated the MFA challenge page to let users select among multiple verified TOTP factors and to constrain its post-verification redirect to a same-origin path.
+
+A separate recovery-UX defect was found: the settings UI generated custom backup codes and told users they could use them if they lost their authenticator, but no code-redemption endpoint existed. Current Supabase Auth documentation states that it does not issue recovery codes and recommends registering a second TOTP factor instead ([Supabase MFA documentation](https://supabase.com/docs/guides/platform/multi-factor-authentication)). The branch now removes the unsupported custom backup-code endpoint and changes the settings UI to support registering an additional authenticator factor. The database's legacy `user_security.backupCodes` column is not dropped or modified; schema cleanup must wait for migration reconciliation.
+
+These code changes are awaiting CI and still require end-to-end testing across password, magic-link, OAuth, and passkey sign-in, including direct navigation to every dashboard route.
+ 
 ## Recommended implementation order
 
 1. Reconcile Prisma and Supabase migration histories and establish one reproducible schema-change process.
