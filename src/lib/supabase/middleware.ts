@@ -1,6 +1,29 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const PROTECTED_ROUTE_PREFIXES = [
+  "/dashboard",
+  "/settings",
+  "/profile",
+  "/onboarding",
+  "/billing",
+  "/notifications",
+  "/activity-logs",
+  "/assistant",
+  "/executive",
+  "/integrations",
+  "/knowledge",
+  "/marketing",
+  "/sales",
+  "/transfer-ownership",
+];
+
+export function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -27,16 +50,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const protectedPrefixes = [
-    "/dashboard",
-    "/settings",
-    "/profile",
-    "/onboarding",
-    "/billing",
-    "/notifications",
-    "/activity-logs",
-  ];
-  const isProtected = protectedPrefixes.some((p) => request.nextUrl.pathname.startsWith(p));
+  const isProtected = isProtectedPath(request.nextUrl.pathname);
   const isAuthRoute = ["/login", "/register", "/forgot-password"].some((p) =>
     request.nextUrl.pathname.startsWith(p),
   );
