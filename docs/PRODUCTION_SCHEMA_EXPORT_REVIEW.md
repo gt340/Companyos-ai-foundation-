@@ -219,3 +219,21 @@ The inspected client components therefore establish direct access paths to `pass
 ### Scan completeness limitation
 
 This pass inspected the security components, profile/settings/knowledge dashboard pages, Supabase client/server helpers, and RBAC helper. It did not complete an exhaustive fetch-and-grep of every TypeScript source file; the connector's bulk retrieval limit prevented that batch. Therefore, do not label the whole-repository client access scan complete. Remaining work is to inspect all other client components, hooks, and any server actions for `.from(`, `.rpc(`, Storage calls, and `'use server'` entry points before finalizing the grant matrix.
+
+
+## Additional dashboard and shared-component scan
+
+A further source pass inspected the remaining dashboard client components, shared layout components, authentication buttons/forms, user hook, and dashboard server-rendered pages.
+
+Confirmed findings:
+- `src/components/layout/topbar.tsx` and `src/hooks/use-current-user.ts` use Supabase Auth client APIs only (sign-out, getUser, and auth-state subscription); no direct table or RPC access was found in those files.
+- Magic-link and Google/GitHub/Microsoft sign-in components use Supabase Auth APIs only; they do not establish PostgREST table grants.
+- Dashboard activity logs, executive, integrations, marketing, notifications, and sales server-rendered pages call the server Supabase client for `auth.getUser()`, then use Prisma for application data. No direct `.from()` or `.rpc()` access was found in those page files.
+- The inspected dashboard navigation, shell, quick-action, recent-activity, stat-card, workspace-switcher, onboarding wizard, and invitation acceptance components showed no direct PostgREST table/RPC or Storage calls.
+- The assistant page calls authenticated application API routes for attachment extraction, knowledge upload, chat, and action execution; it does not directly query Supabase tables.
+
+This corroborates that the direct PostgREST exceptions identified so far are concentrated in knowledge document listing/search, passkey and session UI flows, and the ownership-transfer routes previously identified. Avatar upload remains a separate Storage API exception. Supabase Auth operations are not equivalent to PostgREST table access.
+
+### Remaining audit boundary
+
+This is still a source-file inspection, not a fully automated exhaustive repository scan. The remaining files in API handlers, utility libraries, auth pages, and any unexamined source modules must be checked for direct PostgREST and Storage operations, including dynamically constructed table names. The repository's server-action surface also needs an explicit scan for `'use server'` directives. Do not finalize the client grant matrix until that check is complete.
