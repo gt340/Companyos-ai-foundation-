@@ -47,7 +47,7 @@ describe("approved assistant capability policy", () => {
       .map((tool) => tool.name)
       .filter((name) => !Object.hasOwn(TOOL_CAPABILITIES, name));
 
-    expect(unmapped).toHaveLength(24);
+    expect(unmapped).toHaveLength(29);
     for (const toolName of unmapped) {
       for (const role of ROLES) {
         expect(() => assertAssistantToolRole(toolName, role, false)).toThrow(
