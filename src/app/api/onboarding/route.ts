@@ -5,7 +5,6 @@ import { createDefaultRoles, getMembership, hasPermission } from "@/lib/rbac";
 import { onboardingSchema } from "@/lib/validations/onboarding";
 import { slugify } from "@/lib/utils";
 import { getActiveOrganizationId } from "@/lib/active-org";
-import { provisionOrganizationDefaults } from "@/lib/assistant/tool-executors";
 
 /**
  * Saves the company profile collected during onboarding. If the user
@@ -76,6 +75,7 @@ export async function POST(request: Request) {
   // A new organization is provisioned here as part of its explicit onboarding flow.
   // Existing organizations are not silently mutated by profile edits.
   if (!membership) {
+    const { provisionOrganizationDefaults } = await import("@/lib/assistant/tool-executors");
     await provisionOrganizationDefaults(organizationId);
   }
 
