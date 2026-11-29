@@ -40,7 +40,12 @@ interface ExecutorContext {
 function assertPermission(toolName: string, ctx: ExecutorContext) {
   const definition = ASSISTANT_TOOLS.find((tool) => tool.name === toolName);
   if (!definition) throw new Error(`Unknown tool: ${toolName}`);
-  assertAssistantToolRole(toolName, ctx.role, definition.mutating);
+  assertAssistantToolRole(
+    toolName,
+    ctx.role,
+    definition.mutating,
+    definition.capability
+  );
 }
 
 // ── CEO AGENT FOUNDATION: prompt templates + agent seeding ─────────────
