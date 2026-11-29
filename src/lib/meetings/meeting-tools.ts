@@ -20,7 +20,7 @@
 // import is type-only, so there is no circular import with tools.ts.
 
 import { randomUUID } from "crypto";
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { getValidGoogleAccessToken } from "../google/token";
 import { getActiveOrganizationId } from "@/lib/active-org";
 import { ZOOM_API, getOrgZoomAccessToken } from "@/lib/zoom/zoom-connection";
@@ -345,7 +345,7 @@ export const MEETING_MUTATING_TOOL_NAMES = [
   "delete_zoom_meeting",
 ];
 
-export const MEETING_TOOL_DEFINITIONS: AssistantTool[] = [
+export const MEETING_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "create_google_meet",
     description:
