@@ -241,3 +241,13 @@ export function isPermissionGrantedByCapability(
   const capability = getPermissionCapability(permissionKey);
   return capability === undefined ? undefined : isCapabilityGranted(capability, role);
 }
+
+
+/** Return required permission keys absent from the global permission catalog. */
+export function findMissingPermissionKeys(
+  requiredKeys: readonly string[],
+  availableKeys: Iterable<string>
+): string[] {
+  const available = new Set(availableKeys);
+  return [...new Set(requiredKeys)].filter((key) => !available.has(key));
+}
