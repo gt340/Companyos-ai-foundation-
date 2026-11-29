@@ -25,7 +25,7 @@
 // Registered through src/lib/integrations/registry.ts. The AssistantTool
 // import is type-only, so there is no circular import with tools.ts.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getValidGoogleAccessToken } from "./token";
 
@@ -403,7 +403,7 @@ export const LIVE_MUTATING_TOOL_NAMES = [
   "transition_youtube_broadcast",
 ];
 
-export const LIVE_TOOL_DEFINITIONS: AssistantTool[] = [
+export const LIVE_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "create_youtube_live_broadcast",
     description:
