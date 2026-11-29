@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationId } from "@/lib/active-org";
+import { ROLE_PERMISSIONS } from "@/lib/rbac";
 
 export async function GET() {
   const supabase = await createClient();
@@ -51,7 +52,9 @@ export async function GET() {
     },
     settings: membership.organization.settings,
     currentRole: membership.role.key,
-    permissions: membership.role.permissions.map((rp) => rp.permission.key),
+    permissions: membership.role.isSystem
+      ? ROLE_PERMISSIONS[membership.role.key]
+      : membership.role.permissions.map((rp) => rp.permission.key),
     members: members.map((m) => ({
       id: m.id,
       userId: m.userId,
