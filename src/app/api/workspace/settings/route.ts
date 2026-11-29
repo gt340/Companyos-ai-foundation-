@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { getPrimaryMembership, hasPermission } from "@/lib/rbac";
+import { getMembership, hasPermission } from "@/lib/rbac";
+import { getActiveOrganizationId } from "@/lib/active-org";
 
 const patchSettingsSchema = z.object({
   requireTwoFactor: z.boolean().optional(),
@@ -21,7 +22,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const membership = await getPrimaryMembership(user.id);
+  const organizationId = await getActiveOrganizationId(user.id);
+  const membership = organizationId ? await getMembership(user.id, organizationId) : null;
   if (!membership) {
     return NextResponse.json({ error: "No organization found" }, { status: 404 });
   }
