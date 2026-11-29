@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { createDefaultRoles } from "@/lib/rbac";
+import { provisionOrganizationDefaults } from "@/lib/assistant/tool-executors";
 import { createOrganizationSchema } from "@/lib/validations/organization";
 import { slugify } from "@/lib/utils";
 
@@ -90,6 +91,9 @@ export async function POST(request: Request) {
 
     return org;
   });
+
+  // Provision defaults only during explicit organization creation, not chat setup.
+  await provisionOrganizationDefaults(organization.id);
 
   return NextResponse.json({ organization }, { status: 201 });
 }
