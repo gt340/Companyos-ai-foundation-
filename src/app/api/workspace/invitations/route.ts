@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { getPrimaryMembership } from "@/lib/rbac";
+import { getMembership, hasPermission } from "@/lib/rbac";
+import { getActiveOrganizationId } from "@/lib/active-org";
 import { inviteMemberSchema } from "@/lib/validations/organization";
 
 const INVITATION_TTL_DAYS = 7;
@@ -17,12 +18,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const membership = await getPrimaryMembership(user.id);
+  const organizationId = await getActiveOrganizationId(user.id);
+  const membership = organizationId ? await getMembership(user.id, organizationId) : null;
   if (!membership) {
     return NextResponse.json({ error: "No organization found" }, { status: 404 });
   }
 
-  const canInvite = membership.role.permissions.some((rp) => rp.permission.key === "member.invite");
+  const canInvite = await hasPermission(membership.id, "member.invite");
   if (!canInvite) {
     return NextResponse.json({ error: "You don't have permission to do this" }, { status: 403 });
   }
