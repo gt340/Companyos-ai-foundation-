@@ -3450,6 +3450,30 @@ export async function executeTool(
   return fn(args, ctx);
 }
 
+/**
+ * Explicit provisioning entry point. Call only from organization setup flows,
+ * never from ordinary assistant context construction.
+ *
+ * This remains idempotent at the record level; transaction/locking hardening
+ * is a separate follow-up because the current seed helpers use the global
+ * Prisma client and several count-then-create sequences.
+ */
+export async function provisionOrganizationDefaults(organizationId: string): Promise<void> {
+  await ensurePromptTemplatesSeeded();
+  await ensureCeoAgent(organizationId);
+
+  await ensureSalesPromptTemplatesSeeded();
+  await ensureSalesAgent(organizationId);
+  await ensureDefaultPipelineStages(organizationId);
+
+  await ensureMarketingPromptTemplatesSeeded();
+  await ensureMarketingAgent(organizationId);
+
+  await ensureFinancePromptTemplatesSeeded();
+  await ensureFinanceAgent(organizationId);
+  await ensureDefaultApprovalThresholds(organizationId);
+}
+
 export async function buildExecutorContext(): Promise<ExecutorContext> {
   const supabase = await createClient();
   const {
@@ -3461,26 +3485,33 @@ export async function buildExecutorContext(): Promise<ExecutorContext> {
   const organizationId = await getActiveOrganizationId(user.id);
   if (!organizationId) throw new Error("No active organization");
 
-  const membership = await prisma.membership.findUnique({
-    where: { userId_organizationId: { userId: user.id, organizationId } },
+  const membership = await prisma.membership.findFirst({
+    where: { userId: user.id, organizationId, isActive: true },
     include: { role: true },
   });
 
-  if (!membership) throw new Error("Not a member of this organization");
+  if (!membership) throw new Error("Not an active member of this organization");
 
-  await ensurePromptTemplatesSeeded();
-  const agent = await ensureCeoAgent(organizationId);
+  const [agent, salesAgent, marketingAgent, financeAgent] = await Promise.all([
+    prisma.agent.findUnique({
+      where: { organizationId_type: { organizationId, type: "CEO" } },
+    }),
+    prisma.agent.findUnique({
+      where: { organizationId_type: { organizationId, type: "SALES" } },
+    }),
+    prisma.agent.findUnique({
+      where: { organizationId_type: { organizationId, type: "MARKETING" } },
+    }),
+    prisma.agent.findUnique({
+      where: { organizationId_type: { organizationId, type: "FINANCE" } },
+    }),
+  ]);
 
-  await ensureSalesPromptTemplatesSeeded();
-  const salesAgent = await ensureSalesAgent(organizationId);
-  await ensureDefaultPipelineStages(organizationId);
-
-  await ensureMarketingPromptTemplatesSeeded();
-  const marketingAgent = await ensureMarketingAgent(organizationId);
-
-  await ensureFinancePromptTemplatesSeeded();
-  const financeAgent = await ensureFinanceAgent(organizationId);
-  await ensureDefaultApprovalThresholds(organizationId);
+  if (!agent || !salesAgent || !marketingAgent || !financeAgent) {
+    throw new Error(
+      "Organization AI setup is incomplete. An organization owner must complete organization setup before using the assistant."
+    );
+  }
 
   return {
     organizationId,
