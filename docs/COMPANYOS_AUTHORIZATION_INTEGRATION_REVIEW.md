@@ -11,7 +11,7 @@ Authorization is implemented in three partially independent layers: (1) src/lib/
 
 ## Assistant tool catalogue review
 
-The current assistant catalogue contains 75 tool definitions identified by source inspection. Each definition has a mutating classification. executeTool calls assertPermission, which resolves the tool definition and invokes assertAssistantToolRole using that classification.
+The current assistant catalogue contains 90 tool definitions identified by full-file source inspection. All 90 definitions have an explicit mutating boolean. Each definition has a mutating classification. executeTool calls assertPermission, which resolves the tool definition and invokes assertAssistantToolRole using that classification.
 
 Observed behavior:
 - Unknown or malformed roles fail closed.
