@@ -101,7 +101,10 @@ export async function hasPermission(membershipId: string, permissionKey: string)
 export async function getMembership(userId: string, organizationId: string) {
   return prisma.membership.findFirst({
     where: { userId, organizationId, isActive: true },
-    include: { role: { include: { permissions: { include: { permission: true } } } } },
+    include: {
+      organization: { include: { settings: true } },
+      role: { include: { permissions: { include: { permission: true } } } },
+    },
   });
 }
 /**
