@@ -179,7 +179,9 @@ export const TOOL_CAPABILITIES: Readonly<Record<string, AssistantCapability>> = 
 const KNOWN_ROLES: readonly string[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
 
 export function getToolCapability(toolName: string): AssistantCapability | undefined {
-  return TOOL_CAPABILITIES[toolName];
+  return Object.hasOwn(TOOL_CAPABILITIES, toolName)
+    ? TOOL_CAPABILITIES[toolName]
+    : undefined;
 }
 
 export function isCapabilityGranted(
