@@ -34,6 +34,18 @@ export async function createDefaultRoles(organizationId: string, client: PrismaC
   const roleKeys = Object.keys(ROLE_PERMISSIONS) as RoleKey[];
   const permissions = await client.permission.findMany();
   const permissionByKey = new Map(permissions.map((p) => [p.key, p.id]));
+  const requiredPermissionKeys = [...new Set(Object.values(ROLE_PERMISSIONS).flat())];
+  const missingPermissionKeys = requiredPermissionKeys.filter(
+    (permissionKey) => !permissionByKey.has(permissionKey)
+  );
+
+  // Do not silently create incomplete system roles when the global catalog is
+  // missing a required key. Fail before creating any organization role rows.
+  if (missingPermissionKeys.length > 0) {
+    throw new Error(
+      `Cannot create default roles. Missing required permissions: ${missingPermissionKeys.join(", ")}`
+    );
+  }
 
   for (const key of roleKeys) {
     const role = await client.role.create({
@@ -45,9 +57,13 @@ export async function createDefaultRoles(organizationId: string, client: PrismaC
       },
     });
 
-    const permissionIds = ROLE_PERMISSIONS[key]
-      .map((permKey) => permissionByKey.get(permKey))
-      .filter((id): id is string => Boolean(id));
+    const permissionIds = ROLE_PERMISSIONS[key].map((permKey) => {
+      const permissionId = permissionByKey.get(permKey);
+      if (!permissionId) {
+        throw new Error(`Required permission "${permKey}" was not resolved.`);
+      }
+      return permissionId;
+    });
 
     if (permissionIds.length > 0) {
       await client.rolePermission.createMany({
