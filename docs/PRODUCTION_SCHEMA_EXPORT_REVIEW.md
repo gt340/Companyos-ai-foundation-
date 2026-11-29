@@ -237,3 +237,38 @@ This corroborates that the direct PostgREST exceptions identified so far are con
 ### Remaining audit boundary
 
 This is still a source-file inspection, not a fully automated exhaustive repository scan. The remaining files in API handlers, utility libraries, auth pages, and any unexamined source modules must be checked for direct PostgREST and Storage operations, including dynamically constructed table names. The repository's server-action surface also needs an explicit scan for `'use server'` directives. Do not finalize the client grant matrix until that check is complete.
+
+
+## Critical additional finding: assistant tool executors use user-scoped PostgREST for writes
+
+Inspection of `src/lib/assistant/tool-executors.ts` shows that the earlier direct-client allowlist was incomplete. This file is server-side, but it creates the cookie/session Supabase client (not the service-role client) and performs direct PostgREST operations. These are authenticated-user database operations, not Prisma operations.
+
+Confirmed operations include:
+
+- `knowledge_chunks`: INSERT for each generated/processed chunk in `embedAndStoreChunks`; DELETE of existing chunks during document-content replacement.
+- `knowledge_documents`: SELECT, INSERT, UPDATE, and DELETE across document listing, URL ingestion, AI draft creation, content replacement, and deletion.
+- `ownership_transfers`: UPDATE of pending transfers to CANCELLED and INSERT of new transfer rows during the CEO/assistant ownership-transfer tool.
+- `match_knowledge_chunks`: RPC execution from assistant knowledge search and report-generation context.
+
+These calls are performed inside server-side tool executors after the assistant tool authorization boundary (`executeTool` calls `assertPermission`), and the executor context is built from the authenticated user, active organization, and membership. This is materially safer than exposing these operations to arbitrary browser code, but it still relies on authenticated PostgREST grants and RLS policies. It also means the grant design cannot simply remove all authenticated write privileges from the knowledge tables without first migrating these executor operations to a server-only privileged data layer.
+
+### Required design decision before grant matrix
+
+Choose one consistent database access model for these operations:
+
+1. **Preferred:** move server-side knowledge and ownership-transfer mutations to Prisma or a dedicated service-role repository. Keep explicit organization/role authorization in the server executor, validate resource ownership on every operation, and use transactions/atomic conditional updates for multi-row document/chunk changes and ownership transfer state changes. Then authenticated PostgREST grants can be narrowed to the proven remaining direct reads/RPC only.
+2. **Alternative:** retain cookie-scoped PostgREST for selected server operations, but explicitly document every required operation and implement operation-specific RLS policies that enforce the full Owner/Admin/Member/Viewer capability model. This is harder to reason about and duplicates application authorization in SQL.
+
+Do not grant blanket ALL on these tables as a shortcut. In particular, chunk replacement currently spans multiple operations (delete old chunks, insert new chunks, update document metadata) and should become transactional; partial failure can leave inconsistent knowledge content. Ownership-transfer cancellation plus insertion should also be atomic and must be protected against concurrent pending-transfer creation.
+
+### Revised provisional PostgREST operation inventory
+
+- `knowledge_documents`: authenticated SELECT in the documents API and assistant list tool; authenticated INSERT/UPDATE/DELETE in assistant tools; service-role writes in upload/delete API routes.
+- `knowledge_chunks`: authenticated INSERT/DELETE in assistant tools; authenticated EXECUTE of invoker-security `match_knowledge_chunks`; verify any additional direct access in document processing helpers.
+- `ownership_transfers`: authenticated INSERT/UPDATE in assistant tool initiation, plus direct operations in the previously identified initiation/acceptance API paths. Consolidate all writes into one server-authorized transactional implementation.
+- `passkeys`: browser SELECT/DELETE and authenticated registration operations as previously documented; move behind server routes.
+- `webauthn_challenges`: authenticated registration challenge operations in API handlers; move behind server-side atomic challenge claim/consume.
+- `user_sessions`: browser SELECT/UPDATE and server-side authentication flow inserts; move reads/revocation behind server routes and verify revocation actually invalidates the credential.
+- `avatars` Storage bucket: browser upload/public URL flow; review separately from SQL grants.
+
+The direct-client allowlist is therefore not yet final. The server-side cookie-client usage above must be included in the grant matrix because RLS and grants apply regardless of whether the request originated in a browser or a server route.
