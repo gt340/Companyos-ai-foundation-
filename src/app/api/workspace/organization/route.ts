@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { getPrimaryMembership, hasPermission } from "@/lib/rbac";
+import { getMembership, hasPermission } from "@/lib/rbac";
+import { getActiveOrganizationId } from "@/lib/active-org";
 import { updateOrganizationSchema } from "@/lib/validations/organization";
 
 export async function PATCH(request: Request) {
@@ -14,7 +15,8 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const membership = await getPrimaryMembership(user.id);
+  const organizationId = await getActiveOrganizationId(user.id);
+  const membership = organizationId ? await getMembership(user.id, organizationId) : null;
   if (!membership) {
     return NextResponse.json({ error: "No organization found" }, { status: 404 });
   }
