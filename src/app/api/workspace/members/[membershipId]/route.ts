@@ -2,18 +2,18 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationId } from "@/lib/active-org";
+import { hasPermission } from "@/lib/rbac";
 
 async function getMemberPermissions(userId: string, organizationId: string) {
   const membership = await prisma.membership.findFirst({
     where: { userId, organizationId, isActive: true },
-    include: { role: { include: { permissions: { include: { permission: true } } } } },
+    select: { id: true },
   });
 
-  const permissions = membership?.role.permissions.map((p) => p.permission.key) ?? [];
   return {
     membership,
-    canAssignRole: permissions.includes("role.assign"),
-    canRemove: permissions.includes("member.remove"),
+    canAssignRole: membership ? await hasPermission(membership.id, "role.assign") : false,
+    canRemove: membership ? await hasPermission(membership.id, "member.remove") : false,
   };
 }
 
