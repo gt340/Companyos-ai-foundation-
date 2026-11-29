@@ -7,6 +7,7 @@ import {
   TOOL_CAPABILITIES,
   isPermissionGrantedByCapability,
   RBAC_PERMISSION_CAPABILITIES,
+  findMissingPermissionKeys,
 } from "../capability-policy";
 import {
   assertIntegrationRole,
@@ -95,6 +96,18 @@ describe("approved assistant capability policy", () => {
     }
 
     expect(isPermissionGrantedByCapability("not.a.permission", "OWNER")).toBeUndefined();
+  });
+
+  it("detects missing RBAC catalog entries without silently dropping grants", () => {
+    expect(
+      findMissingPermissionKeys(
+        ["organization.manage", "member.invite", "role.assign"],
+        ["organization.manage", "role.assign"]
+      )
+    ).toEqual(["member.invite"]);
+    expect(
+      findMissingPermissionKeys(["activity.view", "activity.view"], ["activity.view"])
+    ).toEqual([]);
   });
 
   it("keeps the integration-specific Owner/Admin gates fail-closed", () => {
