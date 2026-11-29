@@ -15,7 +15,7 @@
 // definitions are spread into ASSISTANT_TOOLS in tools.ts. The AssistantTool
 // import is type-only, so there is no circular import with tools.ts.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getValidGoogleAccessToken } from "./token";
 import { VIDEO_TOOL_DEFINITIONS, VIDEO_TOOL_EXECUTORS } from "./video-tools";
@@ -495,7 +495,7 @@ export const YOUTUBE_TOOL_EXECUTORS: Record<string, YouTubeExecutorFn> = {
 };
 
 // All YouTube tools are read-only, so they run immediately with no Confirm card.
-export const YOUTUBE_TOOL_DEFINITIONS: AssistantTool[] = [
+export const YOUTUBE_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "get_youtube_channel",
     description:
