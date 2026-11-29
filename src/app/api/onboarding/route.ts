@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { createDefaultRoles } from "@/lib/rbac";
 import { onboardingSchema } from "@/lib/validations/onboarding";
 import { slugify } from "@/lib/utils";
+import { getActiveOrganizationId } from "@/lib/active-org";
+import { getMembership, hasPermission } from "@/lib/rbac";
 
 /**
  * Saves the company profile collected during onboarding. If the user
@@ -33,9 +35,17 @@ export async function POST(request: Request) {
     create: { id: user.id, email: user.email ?? "" },
   });
 
-  const membership = await prisma.membership.findFirst({
-    where: { userId: user.id, isActive: true },
-  });
+  const activeOrganizationId = await getActiveOrganizationId(user.id);
+  const membership = activeOrganizationId
+    ? await getMembership(user.id, activeOrganizationId)
+    : null;
+
+  if (membership && !(await hasPermission(membership.id, "company.edit"))) {
+    return NextResponse.json(
+      { error: "You do not have permission to update the company profile" },
+      { status: 403 }
+    );
+  }
 
   const organizationId = await prisma.$transaction(async (tx) => {
     if (membership) return membership.organizationId;
