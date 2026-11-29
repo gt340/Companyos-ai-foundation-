@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getWebAuthnConfig } from "@/lib/webauthn";
 import { generateAuthenticationOptions } from "@simplewebauthn/server";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No passkey found for this account" }, { status: 404 });
   }
 
-  const rpID = new URL(request.url).hostname;
+  const { rpID } = getWebAuthnConfig();
 
   const options = await generateAuthenticationOptions({
     rpID,
