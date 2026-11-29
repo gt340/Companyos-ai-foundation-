@@ -34,6 +34,17 @@ describe("CompanyOS task lifecycle", () => {
     ).toEqual({ allowed: true });
   });
 
+  it("allows a responsible human to complete assigned work only with recorded confirmation", () => {
+    expect(validateTaskTransition({ from: "ASSIGNED", to: "COMPLETED" }).allowed).toBe(false);
+    expect(
+      validateTaskTransition({
+        from: "ASSIGNED",
+        to: "COMPLETED",
+        completionProof: "RECORDED_HUMAN_CONFIRMATION",
+      })
+    ).toEqual({ allowed: true });
+  });
+
   it("requires a reason when work becomes blocked", () => {
     expect(validateTaskTransition({ from: "ASSIGNED", to: "BLOCKED" }).allowed).toBe(false);
     expect(
