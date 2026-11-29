@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getWebAuthnConfig } from "@/lib/webauthn";
 import { verifyAuthenticationResponse } from "@simplewebauthn/server";
 
 export async function POST(request: Request) {
@@ -38,15 +39,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Passkey not recognized" }, { status: 400 });
   }
 
-  const origin = new URL(request.url).origin;
-  const rpID = new URL(request.url).hostname;
+  const { expectedOrigin, rpID } = getWebAuthnConfig();
 
   let verification;
   try {
     verification = await verifyAuthenticationResponse({
       response,
       expectedChallenge: challengeRow.challenge,
-      expectedOrigin: origin,
+      expectedOrigin,
       expectedRPID: rpID,
       authenticator: {
         credentialID: passkey.credentialId,
