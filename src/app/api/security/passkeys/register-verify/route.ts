@@ -67,6 +67,26 @@ export async function POST(request: Request) {
 
   const { credentialID, credentialPublicKey, counter } = verification.registrationInfo;
 
+  // Consume all outstanding registration challenges for this account in one
+  // delete statement. Concurrent/replayed registration responses cannot reuse
+  // the challenge that was verified above.
+  const { data: claimedChallenges, error: claimError } = await supabase
+    .from("webauthn_challenges")
+    .delete()
+    .eq("userId", user.id)
+    .eq("type", "registration")
+    .select("id");
+
+  if (
+    claimError ||
+    !claimedChallenges?.some((challenge: { id: string }) => challenge.id === challengeRow.id)
+  ) {
+    return NextResponse.json(
+      { error: "This registration challenge has already been used. Please try again." },
+      { status: 409 }
+    );
+  }
+
   const { error: insertError } = await supabase.from("passkeys").insert({
     userId: user.id,
     credentialId: credentialID,
@@ -80,8 +100,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: insertError.message }, { status: 500 });
   }
 
-  // Clean up the used challenge
-  await supabase.from("webauthn_challenges").delete().eq("id", challengeRow.id);
 
   return NextResponse.json({ verified: true });
       }
