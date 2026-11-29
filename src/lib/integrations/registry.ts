@@ -14,7 +14,7 @@
 // restricted tools (see INTEGRATION_TOOL_MIN_ROLES) are enforced on every
 // execution path. Tools without an entry there behave exactly as before.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import {
   AVATAR_MUTATING_TOOL_NAMES,
   AVATAR_TOOL_DEFINITIONS,
@@ -45,7 +45,7 @@ interface MinimalCtx {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type IntegrationExecutorFn = (args: any, ctx: MinimalCtx) => Promise<unknown>;
 
-export const INTEGRATION_TOOL_DEFINITIONS: AssistantTool[] = [
+export const INTEGRATION_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   ...DRIVE_TOOL_DEFINITIONS,
   ...YOUTUBE_TOOL_DEFINITIONS, // includes the Veo video tools and upload_youtube_video
   ...LIVE_TOOL_DEFINITIONS,
