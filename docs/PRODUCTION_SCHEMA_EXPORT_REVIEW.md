@@ -203,3 +203,19 @@ All other reviewed route data operations are Prisma-backed or service-role serve
 ### Newly confirmed cleanup item
 
 There are two competing ownership-transfer acceptance routes with different database privilege paths. Consolidate to a single service-authorized path and implement a conditional, atomic state transition so a pending transfer can be accepted once only, by the intended target email, before expiry. Do not grant direct client UPDATE on `ownership_transfers`.
+
+
+## Browser-component access scan — additional confirmed findings
+
+A follow-up inspection of dashboard client components found direct Supabase access not covered by the earlier API-route review:
+
+- `src/components/security/passkeys-section.tsx` is a client component. It calls `auth.getUser()`, then directly SELECTs `passkeys` filtered by `userId`; its remove action directly DELETEs by passkey row ID. This requires a client-facing read/delete path today. The safer target is an authenticated API route that returns only display metadata and performs deletion after verifying ownership server-side. Credential public keys and other authenticator material should never be returned to the browser.
+- `src/components/security/sessions-section.tsx` is a client component. It directly SELECTs active `user_sessions` rows for the current user and directly UPDATEs `revokedAt` by session ID. This should move behind server endpoints. Session revocation should verify ownership and revoke the underlying auth/session credential where applicable; merely timestamping a database row is not proof that the session is invalidated.
+- `src/app/(dashboard)/profile/page.tsx` uploads avatar images directly to the Supabase Storage `avatars` bucket from the browser and obtains a public URL. This is a Storage-policy surface, not a table-grant requirement. Verify bucket visibility, object path ownership, MIME/size restrictions, overwrite behavior, and whether public reads are intended. Do not conflate Storage object policies with PostgREST table grants.
+- `src/components/security/two-factor-section.tsx` uses Supabase Auth MFA APIs directly. This is an Auth API flow, not direct PostgREST table access; retain only with assurance-level enforcement and end-to-end testing of enrollment, verification, unenrollment, and required-AAL behavior.
+
+The inspected client components therefore establish direct access paths to `passkeys`, `user_sessions`, and Storage bucket `avatars`. The provisional direct-client allowlist above must be revised: after moving passkey/session data operations behind server routes, neither table should require browser PostgREST grants. The avatar bucket needs a separate Storage policy review.
+
+### Scan completeness limitation
+
+This pass inspected the security components, profile/settings/knowledge dashboard pages, Supabase client/server helpers, and RBAC helper. It did not complete an exhaustive fetch-and-grep of every TypeScript source file; the connector's bulk retrieval limit prevented that batch. Therefore, do not label the whole-repository client access scan complete. Remaining work is to inspect all other client components, hooks, and any server actions for `.from(`, `.rpc(`, Storage calls, and `'use server'` entry points before finalizing the grant matrix.
