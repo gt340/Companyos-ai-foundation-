@@ -40,7 +40,11 @@ export async function POST(request: Request) {
   }
 
   if (new Date(transfer.expiresAt) < new Date()) {
-    await admin.from("ownership_transfers").update({ status: "EXPIRED" }).eq("id", transfer.id);
+    await admin
+      .from("ownership_transfers")
+      .update({ status: "EXPIRED" })
+      .eq("id", transfer.id)
+      .eq("status", "PENDING");
     return NextResponse.json({ error: "This transfer link has expired" }, { status: 400 });
   }
 
@@ -49,6 +53,12 @@ export async function POST(request: Request) {
       { error: `This transfer was sent to ${transfer.targetEmail}. Sign in with that email to accept it.` },
       { status: 403 }
     );
+  }
+
+  // If the invite was addressed to an already-known account, bind acceptance
+  // to that immutable user ID as well as the email string.
+  if (transfer.targetUserId && transfer.targetUserId !== user.id) {
+    return NextResponse.json({ error: "This transfer is bound to a different account" }, { status: 403 });
   }
 
   const organizationId = transfer.organizationId;
