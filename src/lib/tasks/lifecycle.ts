@@ -45,7 +45,7 @@ export type TaskTransitionDecision =
 const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   DRAFT: ["QUEUED", "CANCELLED"],
   QUEUED: ["ASSIGNED", "AWAITING_APPROVAL", "BLOCKED", "CANCELLED"],
-  ASSIGNED: ["QUEUED", "RUNNING", "AWAITING_APPROVAL", "BLOCKED", "CANCELLED"],
+  ASSIGNED: ["QUEUED", "RUNNING", "AWAITING_APPROVAL", "BLOCKED", "COMPLETED", "CANCELLED"],
   RUNNING: ["QUEUED", "AWAITING_APPROVAL", "BLOCKED", "COMPLETED", "FAILED", "CANCELLED"],
   AWAITING_APPROVAL: ["QUEUED", "ASSIGNED", "BLOCKED", "CANCELLED"],
   BLOCKED: ["QUEUED", "ASSIGNED", "FAILED", "CANCELLED"],
@@ -78,7 +78,7 @@ export function validateTaskTransition(
     };
   }
 
-  if (to === "COMPLETED" && !input.completionProof) {
+  if (\n    to === "COMPLETED" &&\n    input.completionProof !== "PERSISTED_EXECUTION_RESULT" &&\n    input.completionProof !== "RECORDED_HUMAN_CONFIRMATION"\n  ) {
     return {
       allowed: false,
       reason: "Completion requires a persisted execution result or recorded human confirmation.",
