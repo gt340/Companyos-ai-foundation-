@@ -2951,36 +2951,6 @@ export async function executeTool(
   return fn(args, ctx);
 }
 
-/**
- * Explicit provisioning entry point. Call only from organization setup flows,
- * never from ordinary assistant context construction.
- *
- * This remains idempotent at the record level; transaction/locking hardening
- * is a separate follow-up because the current seed helpers use the global
- * Prisma client and several count-then-create sequences.
- */
-export async function provisionOrganizationDefaults(organizationId: string): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    // Serialize setup for this organization. All provisioning writes below use
-    // this transaction client, so the lock protects count-then-create defaults.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId}, 0))`;
-
-    await ensurePromptTemplatesSeeded(tx);
-    await ensureCeoAgent(tx, organizationId);
-
-    await ensureSalesPromptTemplatesSeeded(tx);
-    await ensureSalesAgent(tx, organizationId);
-    await ensureDefaultPipelineStages(tx, organizationId);
-
-    await ensureMarketingPromptTemplatesSeeded(tx);
-    await ensureMarketingAgent(tx, organizationId);
-
-    await ensureFinancePromptTemplatesSeeded(tx);
-    await ensureFinanceAgent(tx, organizationId);
-    await ensureDefaultApprovalThresholds(tx, organizationId);
-  }, { maxWait: 10_000, timeout: 20_000 });
-}
-
 export async function buildExecutorContext(): Promise<ExecutorContext> {
   const supabase = await createClient();
   const {
