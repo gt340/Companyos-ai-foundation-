@@ -5,6 +5,7 @@ import {
   isCapabilityGranted,
   isPermissionGrantedByCapability,
   RBAC_PERMISSION_CAPABILITIES,
+  findMissingPermissionKeys,
 } from "./capability-policy";
 
 /**
@@ -35,8 +36,9 @@ export async function createDefaultRoles(organizationId: string, client: PrismaC
   const permissions = await client.permission.findMany();
   const permissionByKey = new Map(permissions.map((p) => [p.key, p.id]));
   const requiredPermissionKeys = [...new Set(Object.values(ROLE_PERMISSIONS).flat())];
-  const missingPermissionKeys = requiredPermissionKeys.filter(
-    (permissionKey) => !permissionByKey.has(permissionKey)
+  const missingPermissionKeys = findMissingPermissionKeys(
+    requiredPermissionKeys,
+    permissionByKey.keys()
   );
 
   // Do not silently create incomplete system roles when the global catalog is
