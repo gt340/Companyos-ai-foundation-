@@ -152,3 +152,22 @@ CI run `46186035289` passed unit tests and TypeScript for the MFA fail-closed mi
 ## Release status
 
 This branch is an isolated engineering workstream. No pull request, merge, production deployment, live external action, or database migration has been performed. Passing CI does not by itself constitute production readiness or a security sign-off.
+
+
+### Follow-up advisor and privilege verification (2026-11-29)
+
+A second read-only pass confirmed the current Supabase advisor findings and clarified the database ACL issue:
+
+- The security advisor reports 18 tables with RLS enabled but no policies, matching the policy inventory above.
+- The security advisor reports one function with mutable search path: `public.match_knowledge_chunks(query_embedding vector, match_organization_id uuid, match_count integer, match_category text)`. Its `prosecdef` flag is false and its function-level `search_path` is unset. This is not a SECURITY DEFINER function, but its search-path configuration should still be made explicit in a reviewed forward migration after checking all referenced objects and callers.
+- The security advisor reports the `vector` extension installed in `public`. Do not relocate it until all vector columns, operators, indexes, and function dependencies have been tested on staging.
+- Supabase Auth leaked-password protection is disabled. This is an Auth configuration issue, separate from SQL migrations; enablement should be reviewed and tested for signup/password-change UX before changing Production settings.
+- The health advisor returned no lints in this snapshot.
+- The catalog confirms the broad ACL is not limited to a handful of anomalous tables. Sample table ACLs for `users`, `organizations`, `agent_memories`, and `cloned_voices` grant `arwdDxtm` to both `anon` and `authenticated` (and `service_role`). PostgreSQL default privileges for tables created by both `postgres` and `supabase_admin` in `public` also grant the same broad privilege set to these roles. This means the issue is systemic and may recur on newly created tables unless defaults are corrected.
+- Do not infer that the Data API exposes every SQL privilege. In particular, PostgREST does not provide a normal table endpoint for issuing `TRUNCATE`; nevertheless, broad INSERT/UPDATE/DELETE grants still make the exact RLS policies and exposed API surface critical. A separate controlled test is required to establish effective reachability. No ACL or default-privilege changes were made.
+
+The empty staging project is confirmed `ACTIVE_HEALTHY` in `eu-west-1`, with zero public tables and zero migration records. It is safe as a disposable schema-validation target only after its baseline has been reconstructed and reviewed; it is not currently a faithful clone and must not be treated as production-equivalent.
+
+Performance advisor findings include 58 foreign keys without covering indexes. These are review candidates, not a blanket instruction to add indexes. Index selection must be based on FK access patterns, query plans, write overhead, and actual workload. The advisor also reports unused indexes; because the project has limited/young workload history, do not drop indexes solely on that signal.
+
+No Production or staging schema, data, grants, policies, extension placement, Auth settings, or migration records were changed during this follow-up.
