@@ -27,7 +27,7 @@
 // import is type-only, so there is no circular import with tools.ts.
 
 import { createHash } from "crypto";
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationId } from "@/lib/active-org";
 import { getValidGoogleAccessToken } from "../google/token";
@@ -522,7 +522,7 @@ export const AVATAR_TOOL_EXECUTORS: Record<string, AvatarExecutorFn> = {
 // turns).
 export const AVATAR_MUTATING_TOOL_NAMES = ["save_avatar_video_to_drive"];
 
-export const AVATAR_TOOL_DEFINITIONS: AssistantTool[] = [
+export const AVATAR_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "list_presenter_avatars",
     description:
