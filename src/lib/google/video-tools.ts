@@ -27,7 +27,7 @@
 // AssistantTool import is type-only, so there is no circular import.
 
 import { createHash } from "crypto";
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getActiveOrganizationId } from "@/lib/active-org";
 import { UPLOAD_TOOL_DEFINITIONS, UPLOAD_TOOL_EXECUTORS } from "./youtube-upload";
@@ -425,7 +425,7 @@ export const VIDEO_TOOL_EXECUTORS: Record<string, VideoExecutorFn> = {
 // between turns). Cost control is done in the conversation and on the server
 // instead: generate_video refuses to start unless the user has approved the
 // estimated cost AND the company has enough monthly video budget left.
-export const VIDEO_TOOL_DEFINITIONS: AssistantTool[] = [
+export const VIDEO_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "generate_video",
     description:
