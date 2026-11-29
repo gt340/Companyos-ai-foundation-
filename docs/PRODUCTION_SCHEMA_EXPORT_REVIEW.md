@@ -123,3 +123,54 @@ The export shows RLS enabled but no policies on 18 tables. Current code review i
 - Validate storage bucket policies separately; SQL table grants do not define Storage object access.
 
 **Decision remains unchanged: no baseline SQL generated or applied.** The source map narrows the likely client-facing surface but does not yet justify a final grant script.
+
+
+## Detailed RLS policy audit — 2026-11-29
+
+A direct parse and inspection of all policy DDL in the exported SQL confirms **40 policies**:
+- 35 use PostgreSQL's default `FOR ALL`.
+- 3 are `FOR SELECT`.
+- 1 is `FOR INSERT`.
+- 1 is `FOR UPDATE`.
+- 39 omit an explicit `TO` clause and therefore target `PUBLIC`; only `prompt_templates_authenticated_read` explicitly targets `authenticated`.
+
+### Critical authorization-design finding
+
+The 35 `FOR ALL` policies are not equivalent to role-based authorization. The 30 organization-membership policies use the same condition for `USING` and `WITH CHECK`: the row's `organizationId` must belong to an active membership for `auth.uid()`. They do not inspect membership role, permission records, or an action-specific capability.
+
+Consequently, if a client role has the corresponding SQL privileges, any active member can generally SELECT, INSERT, UPDATE, and DELETE organization rows covered by those policies. This includes high-impact areas such as finance records, approval requests, agent configuration/memory/action logs, CRM, marketing, and sales records. The policy is tenant-scoped, but not role-scoped. This is a **critical design gap** relative to the application's Owner/Admin/Member/Viewer authorization model.
+
+The database policy itself does not prove an exploit is reachable from the UI: actual table grants, exposed API paths, and server-only access still matter. However, the exported grants currently give both `anon` and `authenticated` ALL table privileges, so the combination must be treated as a serious exposure until corrected.
+
+### Specific policy findings
+
+1. **Organization-wide ALL policies (30 tables):** convert to explicit `TO authenticated` policies only where direct PostgREST access is intentionally retained, and split SELECT/INSERT/UPDATE/DELETE by role and business permission. For tables used only through Prisma, remove client grants and do not create replacement client policies. A generic active-membership predicate is not a substitute for role checks.
+2. **`prompt_templates_authenticated_read`:** permits every authenticated user to read every prompt template (`USING (true)`). Confirm whether templates are intentionally globally readable; otherwise move reads to server-side access or scope the policy to the intended audience. No writes are permitted by this policy alone.
+3. **`memberships_select_own`:** SELECT-only and self-row scoped. It does not expose other members through this policy, but organization/team administration should remain server-side unless a carefully scoped read is required.
+4. **`google_connections_own_row`:** ALL operations on a user's own row, because the policy omits `FOR`. This permits self-row insert/update/delete if table grants allow it. Confirm whether client-side mutation is actually needed; OAuth token material should not be broadly readable from the client.
+5. **`passkeys_self`, `user_security_self`, `user_sessions_self`, `webauthn_challenges_self`:** each is ALL operations on the caller's own row, not a narrow SELECT policy. This is too broad for authentication challenge state and session/security audit data. Prefer server-only writes and tightly scoped reads; challenge generation and one-time consumption must be server-controlled and atomic.
+6. **Ownership transfer policies:** INSERT checks only that `currentOwnerId = auth.uid()`, not that the caller is the organization's current owner. UPDATE allows either current owner or target user and does not restrict which columns/status transitions they can change. The route currently checks owner and target email, but the database policy does not independently enforce the full transfer state machine. Move transfer mutations to a server-only path with atomic conditional updates and explicit authorization; do not grant direct client writes.
+7. **Report sections:** policy scopes through a report belonging to an active organization membership. It is tenant-scoped but still `FOR ALL`, so it inherits the same role-level over-permission.
+8. **Policy target roles:** 39 policies default to `PUBLIC`. Even where `auth.uid()` currently makes anonymous access evaluate to no matching row, explicit `TO authenticated` is safer and clearer. Do not grant anon table/function access.
+
+### Function review: `public.match_knowledge_chunks`
+
+The function is SQL and STABLE, with no `SECURITY DEFINER` clause (therefore invoker-security). It joins `knowledge_chunks` to `knowledge_documents`, filters by the caller-supplied organization ID, READY status, and optional category, and returns chunk content and document metadata. The current knowledge search route authenticates the user, resolves the active organization server-side, and caps requested match count at 20 before calling the RPC.
+
+The invoker-security choice is appropriate: keep it that way. However:
+- Revoke default/public execution and grant EXECUTE only to `authenticated` if the RPC remains a direct authenticated endpoint.
+- Keep underlying table privileges and RLS consistent with invoker execution; test that a caller cannot retrieve another organization's chunks by supplying a different organization UUID.
+- Set a safe function-level search_path (or fully qualify all referenced objects; current table references are already schema-qualified) as defense in depth.
+- Consider a defensive server-side cap and validation in the function itself, not only in the route, if other callers can invoke the RPC.
+- Preserve the current source-compatible `public.vector` type/opclass until an explicit extension-schema migration is designed and tested.
+
+### Required remediation before Staging baseline
+
+- Do not carry the 35 `FOR ALL` policies forward unchanged.
+- Default client roles to no table privileges. Add only the specific authenticated SELECT/RPC privileges proven necessary.
+- Keep organization/role authorization in the server layer for Prisma-backed operations; database grants should not bypass it.
+- Convert passkey, challenge, session, security, OAuth-connection, and ownership-transfer writes to server-only service-role or narrowly privileged server operations, with atomic state transitions.
+- Add integration tests for cross-tenant denial, role matrix enforcement (Owner/Admin/Member/Viewer), anonymous denial, and sensitive-state mutation denial.
+- Re-audit the exact final policy and grant DDL before applying to Staging.
+
+No changes were made to any database. This section is an audit finding and remediation requirement, not an approved migration.
