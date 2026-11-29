@@ -1,5 +1,9 @@
 import type { RoleKey } from "@prisma/client";
-import { getToolCapability, isCapabilityGranted } from "./capability-policy";
+import {
+  getToolCapability,
+  isCapabilityGranted,
+  type AssistantCapability,
+} from "./capability-policy";
 
 /**
  * Runtime authorization boundary for every assistant tool.
@@ -10,7 +14,8 @@ import { getToolCapability, isCapabilityGranted } from "./capability-policy";
 export function assertAssistantToolRole(
   toolName: string,
   role: unknown,
-  _mutating: boolean
+  _mutating: boolean,
+  capabilityOverride?: AssistantCapability | null
 ): void {
   if (
     typeof role !== "string" ||
@@ -21,7 +26,10 @@ export function assertAssistantToolRole(
     );
   }
 
-  const capability = getToolCapability(toolName);
+  const capability =
+    capabilityOverride === undefined
+      ? getToolCapability(toolName)
+      : capabilityOverride;
   if (!capability) {
     throw new Error(
       `You don't have permission to perform this action. Tool "${toolName}" has no approved capability mapping.`
