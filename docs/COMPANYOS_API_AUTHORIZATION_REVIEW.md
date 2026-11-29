@@ -14,16 +14,17 @@
 6. `getMembership` now returns the associated organization/settings as well as role permissions, so selected-workspace handlers have the organization data they require.
 7. `GET /api/workspace` now returns canonical shared-policy permissions for system roles so frontend permission gating does not rely on stale persisted role-permission rows.
 8. Invitation acceptance now conditionally claims a still-PENDING, unexpired invitation inside the same Prisma transaction as membership creation and the join audit event. Concurrent/replayed requests that fail to claim one row are rejected; a unique-membership race returns 409.
+9. All four passkey endpoints now derive the WebAuthn expected origin and RP ID from the configured `NEXT_PUBLIC_APP_URL`, not the incoming request host. The helper rejects missing/malformed URLs, credentials in the URL, and non-HTTPS public origins. Five focused tests cover the configuration rules.
 
 ## CI validation
 
 Latest code validation for the changes above:
-- Workflow run: [46264710418](https://github.com/gt340/Companyos-ai-foundation-/actions/runs/46264710418)
+- Latest fully green workflow before the WebAuthn relying-party hardening: [46265055611](https://github.com/gt340/Companyos-ai-foundation-/actions/runs/46265055611)
 - 14 test files passed
 - 185 tests passed
 - TypeScript type-check passed
 
-The invitation-acceptance and workspace permission-payload changes were committed after that successful run and have a new CI run in progress; they are not yet marked validated in this report.
+The WebAuthn canonical-origin helper and its five focused tests are committed after that run. CI for the latest HEAD is running; the newer changes are not yet marked validated here.
 
 No merge, deployment, database migration, SQL execution or Production change was performed.
 
@@ -42,7 +43,7 @@ Remaining verification: add route-level concurrent acceptance tests against a da
 
 ### 3. Ownership transfer concurrency
 
-There are two acceptance implementations:
+**Not fixed; database transaction boundary required.** There are two acceptance implementations:
 - `POST /api/workspace/transfer-ownership` uses a Supabase service-role client.
 - `POST /api/workspace/transfer-ownership/accept` uses the authenticated Supabase client.
 
@@ -50,7 +51,9 @@ Both read PENDING before changing Prisma membership/organization ownership, then
 
 ### 4. Passkey challenge lifecycle
 
-The passkey authentication flow reads/verifies/updates/deletes challenge state across separate operations. A concurrent verification may consume the same challenge twice before deletion. Use an atomic one-time challenge claim and test replay/concurrent requests. Keep challenge expiry, origin, RP ID, credential ownership and counter checks in the test matrix.
+**Implemented on this branch:** authentication and registration verification now consume the outstanding challenge in a single conditional delete operation and proceed only if the exact challenge they verified was deleted. Authentication also uses a compare-and-set on the stored authenticator counter. All four passkey endpoints use the configured canonical WebAuthn origin/RP ID rather than trusting the incoming Host header.
+
+Remaining verification: add database-backed concurrent/replay tests. The existing five new unit tests cover only canonical RP configuration, not database races. Also review challenge creation's delete-then-insert sequence under simultaneous requests and ensure the production `NEXT_PUBLIC_APP_URL` is exactly the user-facing origin.
 
 ### 5. Multi-organization and system-role consistency
 
