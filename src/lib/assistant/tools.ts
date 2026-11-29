@@ -1,8 +1,9 @@
 // src/lib/assistant/tools.ts
 
 import { INTEGRATION_TOOL_DEFINITIONS } from "../integrations/registry";
+import { getToolCapability, type AssistantCapability } from "./capability-policy";
 
-export interface AssistantTool {
+export interface AssistantToolDefinition {
   name: string;
   description: string;
   mutating: boolean;
@@ -13,7 +14,12 @@ export interface AssistantTool {
   };
 }
 
-export const ASSISTANT_TOOLS: AssistantTool[] = [
+export interface AssistantTool extends AssistantToolDefinition {
+  /** Null means no approved capability exists; dispatch must deny the tool. */
+  capability: AssistantCapability | null;
+}
+
+const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   // ── READ-ONLY TOOLS (auto-execute inline) ──────────────────────────
 
   {
@@ -1375,7 +1381,16 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
   // Definitions live in their own modules and are gathered in
   // src/lib/integrations/registry.ts. Add new integrations there.
   ...INTEGRATION_TOOL_DEFINITIONS,
-];
+ ];
+
+/**
+ * Attach an explicit capability to every runtime tool definition.
+ * Unmapped integrations carry null and are denied by the authorization gate.
+ */
+export const ASSISTANT_TOOLS: AssistantTool[] = ASSISTANT_TOOL_DEFINITIONS.map((tool) => ({
+  ...tool,
+  capability: getToolCapability(tool.name) ?? null,
+}));
 
 export const READ_ONLY_TOOL_NAMES: string[] = ASSISTANT_TOOLS.filter(
   (t) => !t.mutating
