@@ -51,6 +51,25 @@ export async function POST(request: Request) {
 
   const existingSlug = await prisma.organization.findUnique({ where: { slug: parsed.data.slug } });
   if (existingSlug) {
+    // A previous request may have created the organization but failed while
+    // seeding defaults. Let only its active owner safely retry the idempotent
+    // provisioning operation instead of trapping the organization behind 409.
+    if (existingSlug.ownerId === user.id) {
+      const ownerMembership = await prisma.membership.findFirst({
+        where: { userId: user.id, organizationId: existingSlug.id, isActive: true },
+        include: { role: true },
+      });
+
+      if (ownerMembership?.role.key === "OWNER") {
+        const { provisionOrganizationDefaults } = await import("@/lib/organization/provisioning");
+        await provisionOrganizationDefaults(existingSlug.id);
+        return NextResponse.json(
+          { organization: existingSlug, setupStatus: "READY" },
+          { status: 200 }
+        );
+      }
+    }
+
     return NextResponse.json({ error: "That URL slug is already taken" }, { status: 409 });
   }
 
