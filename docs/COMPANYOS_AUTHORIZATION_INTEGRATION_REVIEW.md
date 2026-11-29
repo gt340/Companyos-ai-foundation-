@@ -19,10 +19,8 @@ Observed behavior:
 - MEMBER can perform only names in MEMBER_MUTATIONS.
 - VIEWER is read-only except update_profile.
 - Read-only tools are generally available to all four known roles. The OWNER/ADMIN set only restricts a read if a name is placed there.
-- Ownership-transfer initiation is explicitly OWNER-only in the helper, but the name is not present in the current 75-tool catalogue.
-- Names in OWNER_ADMIN_ONLY that are stale/not present in the current catalogue: edit_image, initiate_ownership_transfer, create_document_draft, generate_executive_report, generate_strategic_plan, generate_risk_analysis, remember_ceo_insight, generate_marketing_report.
-- send_agent_message remains in MEMBER_MUTATIONS but is not present in the current catalogue.
-- No current mutating tool was found outside the two explicit allowlists during this source comparison. Future tools still require synchronized edits to the catalogue and policy helper, and OWNER/ADMIN currently receive broad mutation access by default.
+- The complete 90-tool catalogue contains every name referenced by OWNER_ADMIN_ONLY and MEMBER_MUTATIONS. The earlier 75-tool count and stale-name assessment are superseded by this full-file inspection; they resulted from an incomplete text-matching window.
+- No current mutating tool was found outside the two explicit allowlists during this source comparison. This is useful but fragile: future tools require synchronized edits to the catalogue and policy helper, and OWNER/ADMIN currently receive broad mutation access by default.
 
 ## Required design correction
 
