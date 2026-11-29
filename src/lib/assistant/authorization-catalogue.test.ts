@@ -5,6 +5,7 @@ import { assertAssistantToolRole } from "./authorization";
 import {
   CAPABILITY_ROLE_GRANTS,
   TOOL_CAPABILITIES,
+  isPermissionGrantedByCapability,
 } from "../capability-policy";
 import {
   assertIntegrationRole,
@@ -64,6 +65,27 @@ describe("approved assistant capability policy", () => {
         );
       }
     }
+  });
+
+  it("reuses shared grants for mapped system RBAC permissions", () => {
+    const mapped = [
+      ["organization.manage", ["OWNER", "ADMIN"]],
+      ["member.invite", ["OWNER", "ADMIN"]],
+      ["role.assign", ["OWNER", "ADMIN"]],
+      ["activity.view", ["OWNER", "ADMIN", "MEMBER", "VIEWER"]],
+      ["notifications.manage", ["OWNER", "ADMIN"]],
+    ] as const;
+
+    for (const [permission, allowedRoles] of mapped) {
+      for (const role of ROLES) {
+        expect(isPermissionGrantedByCapability(permission, role)).toBe(
+          (allowedRoles as readonly string[]).includes(role)
+        );
+      }
+    }
+
+    expect(isPermissionGrantedByCapability("billing.manage", "OWNER")).toBeUndefined();
+    expect(isPermissionGrantedByCapability("member.remove", "OWNER")).toBeUndefined();
   });
 
   it("keeps the integration-specific Owner/Admin gates fail-closed", () => {
