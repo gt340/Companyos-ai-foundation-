@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/rbac";
 
 export async function GET(request: Request) {
   const supabase = await createClient();
@@ -25,6 +26,10 @@ export async function GET(request: Request) {
 
   if (!membership) {
     return NextResponse.json({ logs: [] });
+  }
+
+  if (!(await hasPermission(membership.id, "activity.view"))) {
+    return NextResponse.json({ error: "You do not have permission to view activity logs" }, { status: 403 });
   }
 
   const logs = await prisma.activityLog.findMany({
