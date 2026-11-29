@@ -14,6 +14,7 @@ vi.mock("@/lib/google/token", () => ({ getValidGoogleAccessToken: vi.fn() }));
 
 import { getActiveOrganizationId } from "@/lib/active-org";
 import { getValidGoogleAccessToken } from "@/lib/google/token";
+import { CAPABILITY_ROLE_GRANTS, TOOL_CAPABILITIES } from "../../assistant/capability-policy";
 import {
   INTEGRATION_TOOL_DEFINITIONS,
   INTEGRATION_TOOL_EXECUTORS,
