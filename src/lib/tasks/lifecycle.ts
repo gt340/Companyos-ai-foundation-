@@ -78,7 +78,11 @@ export function validateTaskTransition(
     };
   }
 
-  if (\n    to === "COMPLETED" &&\n    input.completionProof !== "PERSISTED_EXECUTION_RESULT" &&\n    input.completionProof !== "RECORDED_HUMAN_CONFIRMATION"\n  ) {
+  if (
+    to === "COMPLETED" &&
+    input.completionProof !== "PERSISTED_EXECUTION_RESULT" &&
+    input.completionProof !== "RECORDED_HUMAN_CONFIRMATION"
+  ) {
     return {
       allowed: false,
       reason: "Completion requires a persisted execution result or recorded human confirmation.",
