@@ -59,6 +59,18 @@ export async function POST(request: Request) {
   ]);
 
   await prisma.$transaction(async (tx) => {
+    // Claim the ownership change against the owner captured when the transfer
+    // was created. This conditional write is the concurrency guard: if another
+    // transfer or owner change won first, this transaction must not proceed.
+    const ownershipClaim = await tx.organization.updateMany({
+      where: { id: organizationId, ownerId: transfer.currentOwnerId },
+      data: { ownerId: user.id },
+    });
+
+    if (ownershipClaim.count !== 1) {
+      throw new Error("This transfer is stale because organization ownership has changed");
+    }
+
     const existingMembership = await tx.membership.findFirst({
       where: { userId: user.id, organizationId },
     });
@@ -79,11 +91,6 @@ export async function POST(request: Request) {
       data: { roleId: adminRole.id },
     });
 
-    await tx.organization.update({
-      where: { id: organizationId },
-      data: { ownerId: user.id },
-    });
-
     await tx.activityLog.create({
       data: {
         organizationId,
@@ -95,10 +102,22 @@ export async function POST(request: Request) {
     });
   });
 
-  await admin
+  // Do not overwrite a concurrent cancellation/expiry. The ownership
+  // change is already committed at this point; a failed status write is safe
+  // to retry because the ownerId compare-and-set above prevents replay.
+  const { error: statusUpdateError } = await admin
     .from("ownership_transfers")
     .update({ status: "ACCEPTED", respondedAt: new Date().toISOString() })
-    .eq("id", transfer.id);
+    .eq("id", transfer.id)
+    .eq("status", "PENDING");
+
+  if (statusUpdateError) {
+    console.error("[ownership-transfer] ownership changed but transfer status update failed", {
+      transferId: transfer.id,
+      organizationId,
+      error: statusUpdateError.message,
+    });
+  }
 
   return NextResponse.json({ success: true, organizationId });
     }
