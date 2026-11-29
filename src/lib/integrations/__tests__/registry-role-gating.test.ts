@@ -179,13 +179,11 @@ describe("existing authorization boundaries are untouched", () => {
 
   const toolExecutors = readSource("../../assistant/tool-executors.ts");
   const googleTools = readSource("../../google/gmail-calendar-tools.ts");
-  const authorization = readSource("../../assistant/authorization.ts");
 
-  it("generate_image and edit_image remain Owner/Admin only", () => {
-    expect(authorization).toMatch(/const OWNER_ADMIN_ONLY = new Set\(\[/);
-    expect(authorization).toMatch(/"generate_image"/);
-    expect(authorization).toMatch(/"edit_image"/);
-    expect(authorization).toMatch(/OWNER_ADMIN_ONLY\.has\(toolName\)/);
+  it("generate_image and edit_image remain Owner/Admin only through explicit capabilities", () => {
+    expect(TOOL_CAPABILITIES.generate_image).toBe("ai.media.generate");
+    expect(TOOL_CAPABILITIES.edit_image).toBe("ai.media.generate");
+    expect(CAPABILITY_ROLE_GRANTS["ai.media.generate"]).toEqual(["OWNER", "ADMIN"]);
   });
 
   it("executeTool still checks permission before running any tool", () => {
