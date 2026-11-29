@@ -77,6 +77,30 @@ Current authorization.test.ts tests broad role behavior, but it does not establi
 6. Ownership-transfer tests for simultaneous accept attempts, expired tokens, wrong recipient, replay, transfer cancellation, and failures between state changes.
 7. Tests for users with multiple active memberships to ensure all workspace routes consistently use the selected active organization.
 
+## Expanded API route inventory and security checks
+
+The route-tree inspection found 35 API route handlers under src/app/api at the reviewed ref. This pass inspected the route-handler set and selected full implementations. The review remains a source-level audit; it does not replace integration tests or prove every downstream query is tenant-scoped.
+
+Positive controls and additional observations:
+- POST /api/assistant/execute-action builds a signed-in executor context, accepts only tool names in MUTATING_TOOL_NAMES, verifies an approval token bound to user, organization, tool, and arguments, checks the pending approval record, and atomically claims it with updateMany constrained to PENDING_APPROVAL. It then calls executeTool, which rechecks the role at the execution boundary. This is a good one-time approval-claim pattern to reuse for ownership transfer and passkey challenge consumption.
+- The assistant action approval claim is atomic, but the external side effect and final EXECUTED status/audit write are not one distributed transaction. If the side effect succeeds and the status/audit update fails, retries must not re-run the side effect; idempotency keys and reconciliation are required for high-impact external tools.
+- POST /api/invitations/[token]/accept validates signed-in user, invitation status, expiry, and recipient email. Membership creation and invitation ACCEPTED status are in one Prisma transaction, and the membership unique key should prevent duplicate membership creation. Add a concurrent accept test and ensure the invitation state transition itself is conditional on PENDING inside the transaction to make the intended single-use invariant explicit.
+- Passkey auth-options and auth-verify use the Supabase service-role client. The auth-verify route reads a valid challenge, verifies the credential, updates the passkey counter, then deletes the challenge in separate operations. Two concurrent verification requests may both read the same challenge before deletion. Convert challenge consumption to an atomic conditional claim/delete and test replay/concurrent verification. Ensure challenge expiry and credential counter updates are checked as part of the same server-side security operation.
+- Passkey auth-options accepts an email before authentication and queries user/passkey rows with service-role access. It returns the same 404 message for missing user and no-passkey cases, which reduces account enumeration, but it still needs rate limiting, abuse monitoring, and challenge lifecycle tests.
+- POST /api/assistant/extract-attachment and GET /api/assistant/video require a signed-in user. Video proxy accepts a constrained file identifier rather than an arbitrary URL, which limits SSRF exposure. Add payload-size limits to attachment extraction and response-size/time limits to video proxying.
+- Google connection/disconnection routes are user-scoped; Zoom connection routes additionally check the active organization and userCanManageZoom. Confirm the intended policy for personal Google connections versus organization-owned Zoom connections and test cross-organization switching.
+- Activity logs, notifications, profile, and workspace reads use authenticated-user checks and Prisma access. Verify each query filters to the authenticated user's organization or own user ID, as applicable; a route-level authentication check alone does not establish tenant authorization.
+
+### Additional required tests
+
+1. Approval token replay and concurrent execute-action requests; exactly one claim may execute.
+2. Side-effect succeeds but final status update fails; verify retries cannot repeat the side effect and reconciliation can detect the outcome.
+3. Invitation acceptance replay/concurrency, expired invitation, mismatched email, and pre-existing membership.
+4. Passkey challenge replay and concurrent auth-verify; only one verification may consume a challenge.
+5. Passkey auth-options rate limiting, challenge expiry, unknown account behavior, and credential counter rollback/replay handling.
+6. Attachment extraction payload limits and video proxy resource limits.
+7. Cross-organization workspace switching for Google, Zoom, notifications, activity logs, and knowledge resources.
+
 ## Staging / production guardrails
 
 This is a source-review document only. Do not apply migrations or baseline SQL as part of this review. Do not run prisma migrate deploy, prisma db push, or Supabase migration application until the schema baseline and migration history are reconciled. Do not alter Production, merge this branch, or deploy without explicit approval.
