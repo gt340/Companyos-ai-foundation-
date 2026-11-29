@@ -1,6 +1,6 @@
 # CompanyOS Assistant Tool Capability Matrix (Proposed)
 
-**Status:** design-only; not runtime enforcement. **Source inventory:** 90 assistant tool definitions in src/lib/assistant/tools.ts; 90 explicit mutating flags. Full-file comparison confirms every mutating tool is included in OWNER_ADMIN_ONLY or MEMBER_MUTATIONS in src/lib/assistant/authorization.ts. Earlier 75-tool count and stale-name claims are superseded; they resulted from an incomplete text-matching window.
+**Status:** approved by the product owner on 2026-11-29. Runtime enforcement is implemented on the isolated review branch for the 90 mapped core tools; CI validation is in progress. This branch is not merged or deployed. **Source inventory:** 90 assistant tool definitions in src/lib/assistant/tools.ts; 90 explicit mutating flags. Full-file comparison confirms every mutating tool is included in OWNER_ADMIN_ONLY or MEMBER_MUTATIONS in src/lib/assistant/authorization.ts. Earlier 75-tool count and stale-name claims are superseded; they resulted from an incomplete text-matching window.
 
 ## Proposed role grants
 
@@ -78,6 +78,22 @@ These grants are a proposed starting point, not approved policy. Product-owner r
 - send_agent_message records a message; it does not prove a worker was awakened, assigned work, or completed a task. Do not label it agent execution.
 - Read tools still need tenant scoping. Reports and CEO memory may contain sensitive data; Viewer/Member read access requires explicit product approval.
 - There are no finance assistant tools in the 90-tool inventory. Do not grant finance operations based on role labels alone.
+
+## Runtime coverage boundary
+
+The central assistant authorization gate now resolves the explicit capability map before dispatch. Unknown tool names fail closed; the old mutating-flag shortcut and broad OWNER/ADMIN default have been removed.
+
+The approved matrix maps all 90 core tools defined directly in `src/lib/assistant/tools.ts`. The runtime registry also imports 29 additional integration tools that are not covered by this approved matrix. Those 29 currently fail closed for every role until their account-ownership model, data sensitivity, external side effects, and role grants are explicitly reviewed:
+
+- Google Drive: `list_drive_files`, `read_drive_file`
+- YouTube: `get_youtube_channel`, `list_youtube_videos`, `get_youtube_video`, `search_youtube_videos`, `list_youtube_comments`, `get_youtube_analytics`
+- Video: `generate_video`, `check_video_status`, `get_video_budget`
+- YouTube Live: `create_youtube_live_broadcast`, `list_youtube_broadcasts`, `get_youtube_stream_info`, `transition_youtube_broadcast`, `upload_youtube_video`
+- AdSense: `get_adsense_report`, `list_adsense_payments`, `list_adsense_sites`
+- Meetings: `create_google_meet`, `create_zoom_meeting`, `list_zoom_meetings`, `delete_zoom_meeting`
+- Presenter: `list_presenter_avatars`, `list_presenter_voices`, `generate_avatar_video`, `check_avatar_video`, `get_avatar_budget`, `save_avatar_video_to_drive`
+
+Gmail and Calendar remain in the mapped 90-tool set. Their executors obtain OAuth tokens using the authenticated caller's user ID, so the role grant does not substitute for connected-account ownership.
 
 ## Adoption gates
 
