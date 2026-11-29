@@ -42,7 +42,7 @@ Add two enums:
 `DRAFT`, `QUEUED`, `ASSIGNED`, `RUNNING`, `AWAITING_APPROVAL`, `BLOCKED`, `UNCERTAIN`, `COMPLETED`, `FAILED`, `CANCELLED`.
 
 ### TaskAttemptStatus
-`CLAIMED`, `RUNNING`, `SUCCEEDED`, `FAILED`, `UNCERTAIN`, `ABANDONED`.
+`CLAIMED`, `RUNNING`, `AWAITING_APPROVAL`, `SUCCEEDED`, `FAILED`, `UNCERTAIN`, `ABANDONED`.
 
 ### CompanyTask
 
@@ -137,7 +137,7 @@ Use composite tenant FK to CompanyTask. Index `[organizationId, taskId, createdA
 
 ### ApprovalRequest extension
 
-Add nullable `taskId` and `executionAttemptId` links for backward compatibility with existing approval flows. Add tenant-safe relations/indexes. Approval validation must additionally verify that the request, task, attempt, organization, agent, tool/action name, and canonical action payload all match. Approval of one attempt must not authorize a later retry.
+Add nullable `taskId` and `executionAttemptId` links for backward compatibility with existing approval flows. Add tenant-safe relations/indexes. Approval validation must additionally verify that the request, task, attempt, organization, agent, tool/action name, and canonical action payload digest all match. After approval, resume the same attempt under a fresh worker lease. If that attempt becomes uncertain or fails and a new attempt is required, obtain a new approval; approval of one attempt must not authorize a later retry.
 
 Before implementing the Prisma relation, confirm relation naming and composite unique constraints against the complete schema. Where Prisma cannot express the desired three-way consistency cleanly, enforce it with a database constraint/trigger plus transaction-level validation; do not silently weaken tenant integrity.
 
@@ -161,7 +161,7 @@ Tenant isolation is a hard invariant, not just a query convention.
 - QUEUED → ASSIGNED or CANCELLED.
 - ASSIGNED → RUNNING, QUEUED (unassign), or CANCELLED.
 - RUNNING → AWAITING_APPROVAL, BLOCKED, UNCERTAIN, COMPLETED, FAILED, or CANCELLED.
-- AWAITING_APPROVAL → QUEUED (approved action revalidated and queued), BLOCKED, or CANCELLED. Approval itself does not execute the action.
+- AWAITING_APPROVAL → RUNNING (after approval, the same attempt is resumed with a fresh worker lease), BLOCKED, or CANCELLED. Approval itself does not execute the action. The approval remains bound to that exact attempt and canonical action digest; it cannot authorize a new attempt.
 - BLOCKED → QUEUED or CANCELLED after the blocker is resolved.
 - UNCERTAIN → COMPLETED only after reconciliation proves success; FAILED only after reconciliation proves failure/no effect; otherwise remain UNCERTAIN for human review.
 - FAILED → QUEUED only through an explicit retry operation when retryable and below max attempts.
@@ -177,7 +177,7 @@ Claim protocol:
 1. Worker polls eligible QUEUED tasks whose `availableAt <= now()`.
 2. In a short transaction, lock/claim one task using PostgreSQL row locking (e.g. `FOR UPDATE SKIP LOCKED`) or a conditional update.
 3. Verify organization, task type allowlist, agent status, current authorization policy, retry budget and task payload schema.
-4. Create TaskExecutionAttempt, increment attempt count, set task RUNNING and lease/heartbeat values, and append TaskEvent atomically.
+4. For a new task, create TaskExecutionAttempt, increment attempt count, set task RUNNING and lease/heartbeat values, and append TaskEvent atomically. For an approved AWAITING_APPROVAL task, resume its existing attempt only after verifying the exact approval and action digest, then issue a fresh lease; do not create a new attempt for the approved action.
 5. Commit before doing network or model work.
 6. Execute with bounded timeout and provider idempotency key where supported.
 7. Heartbeat during long work. If lease ownership is lost, stop before starting any new side effect.
