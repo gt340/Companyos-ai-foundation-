@@ -5,7 +5,7 @@ import { assertAssistantToolRole } from "./authorization";
 import {
   CAPABILITY_ROLE_GRANTS,
   TOOL_CAPABILITIES,
-} from "./capability-policy";
+} from "../capability-policy";
 import {
   assertIntegrationRole,
   INTEGRATION_TOOL_MIN_ROLES,
