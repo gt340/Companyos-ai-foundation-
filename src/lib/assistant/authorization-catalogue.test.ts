@@ -22,6 +22,15 @@ describe("approved assistant capability policy", () => {
     const registeredNames = ASSISTANT_TOOLS.map((tool) => tool.name);
     expect(new Set(registeredNames).size).toBe(registeredNames.length);
 
+    for (const tool of ASSISTANT_TOOLS) {
+      expect(Object.hasOwn(tool, "capability")).toBe(true);
+      if (Object.hasOwn(TOOL_CAPABILITIES, tool.name)) {
+        expect(tool.capability).toBe(TOOL_CAPABILITIES[tool.name]);
+      } else {
+        expect(tool.capability).toBeNull();
+      }
+    }
+
     for (const name of mappedNames) {
       expect(registeredNames).toContain(name);
     }
