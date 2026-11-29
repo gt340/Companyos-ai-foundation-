@@ -1,55 +1,32 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Temporary, read-only database identity diagnostic.
- *
- * Preview-only and requires a valid Supabase session. It returns no
- * connection strings, credentials, raw host address, or user data.
- * Remove this route after the Prisma/Supabase target comparison.
- */
+// Temporary preview-only diagnostic. It returns only whether Prisma's
+// database identity matches the known production Supabase fingerprint.
+// It performs a read-only query and exposes no database identifiers,
+// credentials, host address, user data, or raw fingerprint.
+const KNOWN_SUPABASE_PRODUCTION_FINGERPRINT =
+  "af207d86361eef3f6497963a9277895c";
+
 export async function GET() {
   if (process.env.VERCEL_ENV !== "preview") {
     return new NextResponse(null, { status: 404 });
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json(
-      { error: "Authentication required" },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-
   try {
     const identity = await prisma.$queryRaw<
-      Array<{
-        databaseName: string;
-        databaseRole: string;
-        postgresVersion: string;
-        serverFingerprint: string;
-      }>
+      Array<{ serverFingerprint: string }>
     >`
-      SELECT
-        current_database() AS "databaseName",
-        current_user AS "databaseRole",
-        version() AS "postgresVersion",
-        md5(
-          concat_ws(
-            '|',
-            current_database(),
-            coalesce(inet_server_addr()::text, ''),
-            coalesce(inet_server_port()::text, '')
-          )
-        ) AS "serverFingerprint"
+      SELECT md5(
+        concat_ws(
+          '|',
+          current_database(),
+          coalesce(inet_server_addr()::text, ''),
+          coalesce(inet_server_port()::text, '')
+        )
+      ) AS "serverFingerprint"
     `;
 
     if (identity.length !== 1) {
@@ -57,7 +34,14 @@ export async function GET() {
     }
 
     return NextResponse.json(
-      { source: "prisma", identity: identity[0] },
+      {
+        source: "prisma",
+        comparison:
+          identity[0].serverFingerprint ===
+          KNOWN_SUPABASE_PRODUCTION_FINGERPRINT
+            ? "MATCHES_KNOWN_PRODUCTION_SUPABASE"
+            : "DOES_NOT_MATCH_KNOWN_PRODUCTION_SUPABASE",
+      },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
   } catch {
