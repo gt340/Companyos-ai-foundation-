@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getWebAuthnConfig } from "@/lib/webauthn";
 import { verifyRegistrationResponse } from "@simplewebauthn/server";
 
 export async function POST(request: Request) {
@@ -43,15 +44,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Registration session expired — please try again." }, { status: 400 });
   }
 
-  const origin = new URL(request.url).origin;
-  const rpID = new URL(request.url).hostname;
+  const { expectedOrigin, rpID } = getWebAuthnConfig();
 
   let verification;
   try {
     verification = await verifyRegistrationResponse({
       response,
       expectedChallenge: challengeRow.challenge,
-      expectedOrigin: origin,
+      expectedOrigin,
       expectedRPID: rpID,
     });
   } catch (err) {
