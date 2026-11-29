@@ -14,7 +14,7 @@
 // Note: YouTube channel revenue is NOT in the AdSense API; it comes from the
 // YouTube Analytics API (monetary scope) and is not covered here.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getValidGoogleAccessToken } from "./token";
 
@@ -306,7 +306,7 @@ export const ADSENSE_TOOL_EXECUTORS: Record<string, AdSenseExecutorFn> = {
 };
 
 // All AdSense tools are read-only, so they run immediately with no Confirm card.
-export const ADSENSE_TOOL_DEFINITIONS: AssistantTool[] = [
+export const ADSENSE_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "get_adsense_report",
     description:
