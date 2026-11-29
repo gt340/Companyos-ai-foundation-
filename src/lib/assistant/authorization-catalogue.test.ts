@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { RoleKey } from "@prisma/client";
 import { ASSISTANT_TOOLS } from "./tools";
 import { assertAssistantToolRole } from "./authorization";
 import {
@@ -29,7 +30,7 @@ describe("approved assistant capability policy", () => {
   it("enforces the approved capability grants across every mapped tool and role", () => {
     for (const [toolName, capability] of Object.entries(TOOL_CAPABILITIES)) {
       for (const role of ROLES) {
-        const granted = CAPABILITY_ROLE_GRANTS[capability].includes(role);
+        const granted = CAPABILITY_ROLE_GRANTS[capability].includes(role as RoleKey);
         const assertion = () =>
           assertAssistantToolRole(toolName, role, true);
         if (granted) {
@@ -60,7 +61,7 @@ describe("approved assistant capability policy", () => {
     for (const [toolName, allowedRoles] of Object.entries(INTEGRATION_TOOL_MIN_ROLES)) {
       for (const role of ROLES) {
         const assertion = () => assertIntegrationRole(toolName, { role });
-        if (allowedRoles.includes(role)) {
+        if (allowedRoles.includes(role as RoleKey)) {
           expect(assertion).not.toThrow();
         } else {
           expect(assertion).toThrow(/You don't have permission/);
