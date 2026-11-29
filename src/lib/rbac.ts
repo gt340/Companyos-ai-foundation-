@@ -1,38 +1,27 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Prisma, RoleKey } from "@prisma/client";
-import { isPermissionGrantedByCapability } from "./capability-policy";
+import {
+  isCapabilityGranted,
+  isPermissionGrantedByCapability,
+  RBAC_PERMISSION_CAPABILITIES,
+} from "./capability-policy";
 
 /**
  * Central permission catalog attached to each system role at
  * organization-creation time. Keep in sync with prisma/seed.ts.
  */
-export const ROLE_PERMISSIONS: Record<RoleKey, string[]> = {
-  OWNER: [
-    "organization.manage",
-    "organization.delete",
-    "company.edit",
-    "team.manage",
-    "member.invite",
-    "member.remove",
-    "role.assign",
-    "billing.manage",
-    "activity.view",
-    "notifications.manage",
-  ],
-  ADMIN: [
-    "organization.manage",
-    "company.edit",
-    "team.manage",
-    "member.invite",
-    "member.remove",
-    "role.assign",
-    "activity.view",
-    "notifications.manage",
-  ],
-  MEMBER: ["company.edit", "activity.view"],
-  VIEWER: ["activity.view"],
-};
+const SYSTEM_ROLE_KEYS: readonly RoleKey[] = ["OWNER", "ADMIN", "MEMBER", "VIEWER"];
+
+/** System-role permission grants are derived from the shared capability policy. */
+export const ROLE_PERMISSIONS: Record<RoleKey, string[]> = Object.fromEntries(
+  SYSTEM_ROLE_KEYS.map((role) => [
+    role,
+    Object.entries(RBAC_PERMISSION_CAPABILITIES)
+      .filter(([, capability]) => isCapabilityGranted(capability, role))
+      .map(([permissionKey]) => permissionKey),
+  ])
+) as Record<RoleKey, string[]>;
 
 /**
  * Creates the four system roles (Owner/Admin/Member/Viewer) for a
