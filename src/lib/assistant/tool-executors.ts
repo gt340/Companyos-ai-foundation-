@@ -9,7 +9,7 @@ import { getActiveOrganizationId } from "@/lib/active-org";
 import { extractFromUrl, cleanText } from "@/lib/knowledge/extract-text";
 import { processDocument } from "@/lib/knowledge/process-document";
 import { GOOGLE_TOOL_EXECUTORS } from "@/lib/google/gmail-calendar-tools";
-import type { RoleKey, MemoryType, LeadStatus, DealStatus, SalesTaskStatus, CommunicationChannel, CampaignStatus, ContentType, ContentStatus } from "@prisma/client";
+import type { Prisma, RoleKey, MemoryType, LeadStatus, DealStatus, SalesTaskStatus, CommunicationChannel, CampaignStatus, ContentType, ContentStatus } from "@prisma/client";
 import { ASSISTANT_TOOLS } from "./tools";
 import { assertAssistantToolRole } from "./authorization";
 
@@ -114,12 +114,9 @@ const CEO_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensurePromptTemplatesSeeded() {
-  const count = await prisma.promptTemplate.count({ where: { agentType: "CEO" } });
-  if (count >= CEO_PROMPT_TEMPLATES.length) return;
-
+async function ensurePromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
   for (const t of CEO_PROMPT_TEMPLATES) {
-    await prisma.promptTemplate.upsert({
+    await db.promptTemplate.upsert({
       where: {
         purpose_agentType_version: { purpose: t.purpose, agentType: "CEO", version: 1 },
       },
@@ -137,8 +134,8 @@ async function ensurePromptTemplatesSeeded() {
   }
 }
 
-async function ensureCeoAgent(organizationId: string) {
-  return prisma.agent.upsert({
+async function ensureCeoAgent(db: Prisma.TransactionClient, organizationId: string) {
+  return db.agent.upsert({
     where: { organizationId_type: { organizationId, type: "CEO" } },
     update: {},
     create: { organizationId, type: "CEO", name: "CEO Agent" },
@@ -232,12 +229,9 @@ const SALES_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureSalesPromptTemplatesSeeded() {
-  const count = await prisma.promptTemplate.count({ where: { agentType: "SALES" } });
-  if (count >= SALES_PROMPT_TEMPLATES.length) return;
-
+async function ensureSalesPromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
   for (const t of SALES_PROMPT_TEMPLATES) {
-    await prisma.promptTemplate.upsert({
+    await db.promptTemplate.upsert({
       where: {
         purpose_agentType_version: { purpose: t.purpose, agentType: "SALES", version: 1 },
       },
@@ -255,8 +249,8 @@ async function ensureSalesPromptTemplatesSeeded() {
   }
 }
 
-async function ensureSalesAgent(organizationId: string) {
-  return prisma.agent.upsert({
+async function ensureSalesAgent(db: Prisma.TransactionClient, organizationId: string) {
+  return db.agent.upsert({
     where: { organizationId_type: { organizationId, type: "SALES" } },
     update: {},
     create: { organizationId, type: "SALES", name: "Sales Agent" },
@@ -272,11 +266,11 @@ const DEFAULT_PIPELINE_STAGES: { name: string; order: number; isWon: boolean; is
   { name: "Lost", order: 5, isWon: false, isLost: true },
 ];
 
-async function ensureDefaultPipelineStages(organizationId: string) {
-  const count = await prisma.pipelineStage.count({ where: { organizationId } });
+async function ensureDefaultPipelineStages(db: Prisma.TransactionClient, organizationId: string) {
+  const count = await db.pipelineStage.count({ where: { organizationId } });
   if (count > 0) return;
 
-  await prisma.pipelineStage.createMany({
+  await db.pipelineStage.createMany({
     data: DEFAULT_PIPELINE_STAGES.map((s) => ({ organizationId, ...s })),
   });
 }
@@ -365,12 +359,9 @@ const MARKETING_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureMarketingPromptTemplatesSeeded() {
-  const count = await prisma.promptTemplate.count({ where: { agentType: "MARKETING" } });
-  if (count >= MARKETING_PROMPT_TEMPLATES.length) return;
-
+async function ensureMarketingPromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
   for (const t of MARKETING_PROMPT_TEMPLATES) {
-    await prisma.promptTemplate.upsert({
+    await db.promptTemplate.upsert({
       where: {
         purpose_agentType_version: { purpose: t.purpose, agentType: "MARKETING", version: 1 },
       },
@@ -388,8 +379,8 @@ async function ensureMarketingPromptTemplatesSeeded() {
   }
 }
 
-async function ensureMarketingAgent(organizationId: string) {
-  return prisma.agent.upsert({
+async function ensureMarketingAgent(db: Prisma.TransactionClient, organizationId: string) {
+  return db.agent.upsert({
     where: { organizationId_type: { organizationId, type: "MARKETING" } },
     update: {},
     create: { organizationId, type: "MARKETING", name: "Marketing Agent" },
@@ -479,12 +470,9 @@ const FINANCE_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureFinancePromptTemplatesSeeded() {
-  const count = await prisma.promptTemplate.count({ where: { agentType: "FINANCE" } });
-  if (count >= FINANCE_PROMPT_TEMPLATES.length) return;
-
+async function ensureFinancePromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
   for (const t of FINANCE_PROMPT_TEMPLATES) {
-    await prisma.promptTemplate.upsert({
+    await db.promptTemplate.upsert({
       where: {
         purpose_agentType_version: { purpose: t.purpose, agentType: "FINANCE", version: 1 },
       },
@@ -502,8 +490,8 @@ async function ensureFinancePromptTemplatesSeeded() {
   }
 }
 
-async function ensureFinanceAgent(organizationId: string) {
-  return prisma.agent.upsert({
+async function ensureFinanceAgent(db: Prisma.TransactionClient, organizationId: string) {
+  return db.agent.upsert({
     where: { organizationId_type: { organizationId, type: "FINANCE" } },
     update: {},
     create: { organizationId, type: "FINANCE", name: "Finance Agent" },
@@ -528,13 +516,13 @@ const DEFAULT_APPROVAL_THRESHOLDS: {
   { minAmount: 5000, maxAmount: null, requiredRole: "OWNER", autoApprove: false },
 ];
 
-async function ensureDefaultApprovalThresholds(organizationId: string) {
-  const count = await prisma.approvalThreshold.count({
+async function ensureDefaultApprovalThresholds(db: Prisma.TransactionClient, organizationId: string) {
+  const count = await db.approvalThreshold.count({
     where: { organizationId, actionType: "payment" },
   });
   if (count > 0) return;
 
-  await prisma.approvalThreshold.createMany({
+  await db.approvalThreshold.createMany({
     data: DEFAULT_APPROVAL_THRESHOLDS.map((t) => ({
       organizationId,
       actionType: "payment",
@@ -3459,19 +3447,25 @@ export async function executeTool(
  * Prisma client and several count-then-create sequences.
  */
 export async function provisionOrganizationDefaults(organizationId: string): Promise<void> {
-  await ensurePromptTemplatesSeeded();
-  await ensureCeoAgent(organizationId);
+  await prisma.$transaction(async (tx) => {
+    // Serialize setup for this organization. All provisioning writes below use
+    // this transaction client, so the lock protects count-then-create defaults.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`;
 
-  await ensureSalesPromptTemplatesSeeded();
-  await ensureSalesAgent(organizationId);
-  await ensureDefaultPipelineStages(organizationId);
+    await ensurePromptTemplatesSeeded(tx);
+    await ensureCeoAgent(tx, organizationId);
 
-  await ensureMarketingPromptTemplatesSeeded();
-  await ensureMarketingAgent(organizationId);
+    await ensureSalesPromptTemplatesSeeded(tx);
+    await ensureSalesAgent(tx, organizationId);
+    await ensureDefaultPipelineStages(tx, organizationId);
 
-  await ensureFinancePromptTemplatesSeeded();
-  await ensureFinanceAgent(organizationId);
-  await ensureDefaultApprovalThresholds(organizationId);
+    await ensureMarketingPromptTemplatesSeeded(tx);
+    await ensureMarketingAgent(tx, organizationId);
+
+    await ensureFinancePromptTemplatesSeeded(tx);
+    await ensureFinanceAgent(tx, organizationId);
+    await ensureDefaultApprovalThresholds(tx, organizationId);
+  });
 }
 
 export async function buildExecutorContext(): Promise<ExecutorContext> {
