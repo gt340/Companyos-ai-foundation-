@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { createDefaultRoles } from "@/lib/rbac";
+import { createDefaultRoles, getMembership, hasPermission } from "@/lib/rbac";
 import { onboardingSchema } from "@/lib/validations/onboarding";
 import { slugify } from "@/lib/utils";
 import { getActiveOrganizationId } from "@/lib/active-org";
-import { getMembership, hasPermission } from "@/lib/rbac";
 
 /**
  * Saves the company profile collected during onboarding. If the user
