@@ -29,7 +29,8 @@ export async function GET() {
       ) AS "serverFingerprint"
     `;
 
-    if (identity.length !== 1) {
+    const prismaFingerprint = identity[0]?.serverFingerprint;
+    if (!prismaFingerprint) {
       throw new Error("Unexpected database identity result");
     }
 
@@ -37,8 +38,7 @@ export async function GET() {
       {
         source: "prisma",
         comparison:
-          identity[0].serverFingerprint ===
-          KNOWN_SUPABASE_PRODUCTION_FINGERPRINT
+          prismaFingerprint === KNOWN_SUPABASE_PRODUCTION_FINGERPRINT
             ? "MATCHES_KNOWN_PRODUCTION_SUPABASE"
             : "DOES_NOT_MATCH_KNOWN_PRODUCTION_SUPABASE",
       },
