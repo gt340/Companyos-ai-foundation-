@@ -221,9 +221,11 @@ model User {
   locale        String   @default("en")
   emailVerified Boolean  @default(false)
   lastLoginAt   DateTime?
-  isActive      Boolean  @default(true)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  isActive                  Boolean       @default(true)
+  lastActiveOrganizationId  String?       @db.Uuid
+  lastActiveOrganization    Organization? @relation("UserLastActiveOrganization", fields: [lastActiveOrganizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  createdAt                 DateTime      @default(now())
+  updatedAt                 DateTime      @updatedAt
 
   memberships      Membership[]
   sentInvitations  Invitation[]     @relation("InvitationInviter")
@@ -271,6 +273,7 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   company       Company?
+  lastActiveUsers User[] @relation("UserLastActiveOrganization")
   teams         Team[]
   memberships   Membership[]
   invitations   Invitation[]
@@ -331,6 +334,7 @@ model OrganizationSettings {
   defaultTimezone        String   @default("UTC")
   allowPublicSignup      Boolean  @default(false)
   requireTwoFactor       Boolean  @default(false)
+  sessionTimeoutMinutes  Int      @default(720)
   notifyOnNewMember      Boolean  @default(true)
   notifyOnBillingEvents  Boolean  @default(true)
   createdAt              DateTime @default(now())
