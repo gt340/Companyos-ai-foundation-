@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { getWebAuthnConfig } from "@/lib/webauthn";
 import { generateRegistrationOptions } from "@simplewebauthn/server";
 
 export async function POST(request: Request) {
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
     .select("credentialId")
     .eq("userId", user.id);
 
-  const rpID = new URL(request.url).hostname;
+  const { rpID } = getWebAuthnConfig();
 
   const options = await generateRegistrationOptions({
     rpName: "CompanyOS",
