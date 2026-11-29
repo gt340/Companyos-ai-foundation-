@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ASSISTANT_TOOLS } from "./tools";
 import { assertAssistantToolRole } from "./authorization";
+import {
+  assertIntegrationRole,
+  INTEGRATION_TOOL_MIN_ROLES,
+} from "../integrations/role-gating";
 
 // Characterization test: this records the existing authorization behavior
 // without changing or approving the proposed future capability policy.
@@ -69,6 +73,20 @@ describe("assistant tool authorization catalogue contract", () => {
         isAllowed(tool.name, "VIEWER", tool.mutating);
       } else {
         isDenied(tool.name, "VIEWER", tool.mutating);
+      }
+    }
+  });
+
+  it("enforces the additional integration-specific minimum-role gates", () => {
+    for (const [toolName, allowedRoles] of Object.entries(INTEGRATION_TOOL_MIN_ROLES)) {
+      for (const role of ["OWNER", "ADMIN", "MEMBER", "VIEWER"]) {
+        if (allowedRoles.includes(role as "OWNER" | "ADMIN" | "MEMBER" | "VIEWER")) {
+          expect(() => assertIntegrationRole(toolName, { role })).not.toThrow();
+        } else {
+          expect(() => assertIntegrationRole(toolName, { role })).toThrow(
+            /You don't have permission/
+          );
+        }
       }
     }
   });
