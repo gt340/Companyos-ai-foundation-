@@ -12,8 +12,12 @@ export type AssistantCapability =
   | "web.research"
   | "organization.read"
   | "organization.manage"
+  | "organization.delete"
+  | "company.edit"
+  | "team.manage"
   | "member.read"
   | "member.invite"
+  | "member.remove"
   | "member.role.assign"
   | "ownership.transfer"
   | "activity.read"
@@ -21,6 +25,7 @@ export type AssistantCapability =
   | "notifications.manage"
   | "profile.self.manage"
   | "security.manage"
+  | "billing.manage"
   | "reports.read"
   | "reports.generate"
   | "ceo_memory.read"
@@ -53,8 +58,12 @@ export const CAPABILITY_ROLE_GRANTS: Readonly<
   "web.research": ALL_ROLES,
   "organization.read": ALL_ROLES,
   "organization.manage": OWNER_ADMIN,
+  "organization.delete": OWNER_ONLY,
+  "company.edit": OWNER_ADMIN_MEMBER,
+  "team.manage": OWNER_ADMIN,
   "member.read": ALL_ROLES,
   "member.invite": OWNER_ADMIN,
+  "member.remove": OWNER_ADMIN,
   "member.role.assign": OWNER_ADMIN,
   "ownership.transfer": OWNER_ONLY,
   "activity.read": ALL_ROLES,
@@ -62,6 +71,7 @@ export const CAPABILITY_ROLE_GRANTS: Readonly<
   "notifications.manage": OWNER_ADMIN,
   "profile.self.manage": ALL_ROLES,
   "security.manage": OWNER_ADMIN,
+  "billing.manage": OWNER_ONLY,
   "reports.read": ALL_ROLES,
   "reports.generate": OWNER_ADMIN,
   "ceo_memory.read": ALL_ROLES,
@@ -205,10 +215,15 @@ export const RBAC_PERMISSION_CAPABILITIES: Readonly<
   Record<string, AssistantCapability>
 > = {
   "organization.manage": "organization.manage",
+  "organization.delete": "organization.delete",
+  "company.edit": "company.edit",
+  "team.manage": "team.manage",
   "member.invite": "member.invite",
+  "member.remove": "member.remove",
   "role.assign": "member.role.assign",
   "activity.view": "activity.read",
   "notifications.manage": "notifications.manage",
+  "billing.manage": "billing.manage",
 };
 
 export function getPermissionCapability(
