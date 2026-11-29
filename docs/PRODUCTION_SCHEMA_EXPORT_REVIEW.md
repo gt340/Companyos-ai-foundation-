@@ -272,3 +272,18 @@ Do not grant blanket ALL on these tables as a shortcut. In particular, chunk rep
 - `avatars` Storage bucket: browser upload/public URL flow; review separately from SQL grants.
 
 The direct-client allowlist is therefore not yet final. The server-side cookie-client usage above must be included in the grant matrix because RLS and grants apply regardless of whether the request originated in a browser or a server route.
+
+
+### Knowledge processing helper and assistant role-gate cross-check
+
+- `src/lib/knowledge/process-document.ts` uses a Supabase service-role client for document status updates and chunk inserts. It does not create another authenticated PostgREST grant requirement. However, its multi-step processing is not transactional: a failed batch can leave partial chunks, and the failure handler marks the document FAILED without explicitly deleting already-inserted chunks. Add idempotent replacement/cleanup or a staging-generation model before relying on it for consistent retries.
+- `src/lib/assistant/authorization.ts` defines a server-side Owner/Admin-only set and a Member mutation allowlist, with Viewer restricted to profile edits. `executeTool` invokes this authorization before dispatch. This is useful application-layer enforcement, but it does not change the SQL policy fact: the database's 30 organization-membership policies do not independently enforce the role/capability matrix. Any other authenticated access path (including direct PostgREST calls) can bypass this tool-specific role gate if grants and RLS permit it.
+
+### Security conclusion
+
+CompanyOS currently has multiple authorization layers with different coverage:
+1. Prisma-backed routes and assistant tool dispatch enforce application-level role/capability checks in server code.
+2. Cookie-scoped Supabase PostgREST calls execute as the authenticated user and are subject to database grants and RLS, but the existing organization policies generally test membership only, not role.
+3. Service-role operations bypass RLS and therefore must perform complete authorization and resource scoping in trusted server code.
+
+The final migration must not rely on the assistant role gate as a substitute for RLS, nor rely on RLS as a substitute for authorization in service-role handlers. Every direct PostgREST operation needs an explicit caller, operation, tenant scope, and authorization proof in the access matrix.
