@@ -1,4 +1,6 @@
-/** Roles permitted to mutate organization knowledge-base documents. */
+import { isCapabilityGranted } from "../assistant/capability-policy";
+
+/** Shared capability check for organization knowledge-base administration. */
 export function canManageKnowledgeBase(role: unknown): boolean {
-  return role === "OWNER" || role === "ADMIN";
+  return isCapabilityGranted("knowledge.manage", role);
 }
