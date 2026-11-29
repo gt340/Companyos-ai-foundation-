@@ -1,6 +1,6 @@
 # CompanyOS Assistant Tool Capability Matrix (Proposed)
 
-**Status:** approved by the product owner on 2026-11-29. Runtime enforcement is implemented on the isolated review branch for the 90 mapped core tools; CI validation is in progress. This branch is not merged or deployed. **Source inventory:** 90 assistant tool definitions in src/lib/assistant/tools.ts; 90 explicit mutating flags. Full-file comparison confirms every mutating tool is included in OWNER_ADMIN_ONLY or MEMBER_MUTATIONS in src/lib/assistant/authorization.ts. Earlier 75-tool count and stale-name claims are superseded; they resulted from an incomplete text-matching window.
+**Status:** approved by the product owner on 2026-11-29. Runtime enforcement is implemented on the isolated review branch. The shared policy drives all 90 mapped core assistant tools, knowledge-base administration, and all 10 existing system-role RBAC permission keys. Latest CI passed. This branch is not merged or deployed. **Source inventory:** 90 assistant tool definitions in src/lib/assistant/tools.ts; 90 explicit mutating flags. Full-file comparison confirms every mutating tool is included in OWNER_ADMIN_ONLY or MEMBER_MUTATIONS in src/lib/assistant/authorization.ts. Earlier 75-tool count and stale-name claims are superseded; they resulted from an incomplete text-matching window.
 
 ## Proposed role grants
 
@@ -78,6 +78,19 @@ These grants are a proposed starting point, not approved policy. Product-owner r
 - send_agent_message records a message; it does not prove a worker was awakened, assigned work, or completed a task. Do not label it agent execution.
 - Read tools still need tenant scoping. Reports and CEO memory may contain sensitive data; Viewer/Member read access requires explicit product approval.
 - There are no finance assistant tools in the 90-tool inventory. Do not grant finance operations based on role labels alone.
+
+## Shared-policy implementation boundary
+
+The single source of truth is `src/lib/capability-policy.ts`. Every runtime assistant tool definition now carries an explicit `capability` field; unmapped tools carry `null` and are denied at the execution boundary.
+
+The same role-grant resolver is now used by:
+- Assistant tool authorization, including the chat pre-check and execution-time re-check
+- Knowledge-base administration authorization
+- System-role checks for all 10 existing Prisma RBAC permission keys; custom organization roles continue to use their stored database grants
+
+System-role permission sets are derived from the shared capability policy instead of maintaining a second hard-coded grant list. Role creation now fails before inserting roles if any required permission key is missing, rather than silently dropping that permission.
+
+This is not yet a complete database-wide authorization migration. PostgreSQL RLS and Supabase Storage policies remain independent enforcement layers and have not been changed. Integration-specific API authorization outside the mapped RBAC permissions also remains to be audited and migrated. No SQL, migrations, staging database writes, or Production changes were made.
 
 ## Runtime coverage boundary
 
