@@ -3,7 +3,7 @@ import {
   getToolCapability,
   isCapabilityGranted,
   type AssistantCapability,
-} from "./capability-policy";
+} from "../capability-policy";
 
 /**
  * Runtime authorization boundary for every assistant tool.
