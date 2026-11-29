@@ -1,7 +1,7 @@
 // src/lib/assistant/tools.ts
 
 import { INTEGRATION_TOOL_DEFINITIONS } from "../integrations/registry";
-import { getToolCapability, type AssistantCapability } from "./capability-policy";
+import { getToolCapability, type AssistantCapability } from "../capability-policy";
 
 export interface AssistantToolDefinition {
   name: string;
