@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 // Temporary preview-only diagnostic. It returns only whether Prisma's
 // database identity matches the known production Supabase fingerprint.
@@ -13,6 +14,14 @@ const KNOWN_SUPABASE_PRODUCTION_FINGERPRINT =
 export async function GET() {
   if (process.env.VERCEL_ENV !== "preview") {
     return new NextResponse(null, { status: 404 });
+  }
+
+  if (!process.env.DATABASE_URL) {
+    console.error("[db-identity] DATABASE_URL is not configured for this deployment");
+    return NextResponse.json(
+      { error: "Prisma database configuration is missing" },
+      { status: 503, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   try {
@@ -44,7 +53,14 @@ export async function GET() {
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
-  } catch {
+  } catch (error: unknown) {
+    const diagnostic = error && typeof error === "object"
+      ? error as { name?: unknown; code?: unknown }
+      : {};
+    console.error("[db-identity] Prisma identity query failed", {
+      name: typeof diagnostic.name === "string" ? diagnostic.name : "UnknownError",
+      code: typeof diagnostic.code === "string" ? diagnostic.code : undefined,
+    });
     return NextResponse.json(
       { error: "Prisma database identity query failed" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
