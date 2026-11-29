@@ -92,7 +92,7 @@ export async function POST(request: Request) {
   });
 
   // Provision defaults only during explicit organization creation, not chat setup.
-  const { provisionOrganizationDefaults } = await import("@/lib/assistant/tool-executors");
+  const { provisionOrganizationDefaults } = await import("@/lib/organization/provisioning");
   await provisionOrganizationDefaults(organization.id);
 
   return NextResponse.json({ organization }, { status: 201 });
