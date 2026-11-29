@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
-import { getPrimaryMembership } from "@/lib/rbac";
+import { getPrimaryMembership, hasPermission } from "@/lib/rbac";
 
 const patchSettingsSchema = z.object({
   requireTwoFactor: z.boolean().optional(),
@@ -26,7 +26,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "No organization found" }, { status: 404 });
   }
 
-  const canManage = membership.role.permissions.some((rp) => rp.permission.key === "organization.manage");
+  const canManage = await hasPermission(membership.id, "organization.manage");
   if (!canManage) {
     return NextResponse.json({ error: "You don't have permission to do this" }, { status: 403 });
   }
