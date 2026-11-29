@@ -174,3 +174,32 @@ The invoker-security choice is appropriate: keep it that way. However:
 - Re-audit the exact final policy and grant DDL before applying to Staging.
 
 No changes were made to any database. This section is an audit finding and remediation requirement, not an approved migration.
+
+
+## Additional route-level confirmation
+
+The following active-branch API handlers were inspected after the policy audit:
+
+- `knowledge/documents` GET: authenticated cookie client performs SELECT on `knowledge_documents`; returns document metadata and creates signed Storage URLs.
+- `knowledge/search` POST: authenticated cookie client calls `match_knowledge_chunks`; server resolves the active organization and caps requested match count at 20.
+- `knowledge/upload` and `knowledge/upload-url`: write paths use service-role client after explicit membership and `canManageKnowledgeBase` authorization checks.
+- `knowledge/documents/[id]` DELETE: service-role read/delete after the same explicit authorization check.
+- Passkey registration options/verification: authenticated cookie client reads `passkeys`, inserts/deletes `webauthn_challenges`, and inserts a verified `passkeys` row.
+- Passkey authentication options/verification: service-role client performs user/passkey lookup, challenge creation/deletion, counter update, and `user_sessions` insertion.
+- Ownership transfer has two acceptance implementations: `workspace/transfer-ownership/accept` uses the authenticated cookie client for transfer row read/update; `workspace/transfer-ownership` uses service-role for those same operations. Initiation uses authenticated cookie-client INSERT/UPDATE. These duplicate paths should be consolidated into one server-authorized implementation.
+- Google and Zoom connection routes use Prisma for connection persistence; they do not establish a need for client-side PostgREST table grants. The OAuth callbacks re-check user identity/state and Zoom additionally re-checks owner/admin permission.
+- Profile, organization, onboarding, invitations, workspace settings/members, activity logs, notifications, and assistant tools inspected here use Prisma for application data. The Supabase cookie client in those routes is used for authentication, not direct table CRUD.
+
+### Direct-client access allowlist — provisional only
+
+The current source evidence supports only a narrow direct PostgREST surface:
+- `knowledge_documents`: SELECT for authenticated users, constrained to active organization; retain only if this route continues to query it directly.
+- `match_knowledge_chunks`: EXECUTE for authenticated users only; keep function invoker-security and verify underlying RLS.
+- `passkeys` and `webauthn_challenges`: current code does use authenticated direct operations, but the recommended remediation is to move registration challenge writes/consumption and credential insertion behind server-side service-role operations. Do not carry forward the current ALL self-row policies.
+- `ownership_transfers`: current initiation and one acceptance route use authenticated direct writes/reads, but duplicate implementations exist and policy checks are insufficient. Consolidate and move all transfer table operations behind server authorization before granting client access.
+
+All other reviewed route data operations are Prisma-backed or service-role server operations. This is a route-level source audit, not a guarantee that no browser component or server action elsewhere uses PostgREST; the final client allowlist remains provisional until the whole repository's client components and server actions are scanned.
+
+### Newly confirmed cleanup item
+
+There are two competing ownership-transfer acceptance routes with different database privilege paths. Consolidate to a single service-authorized path and implement a conditional, atomic state transition so a pending transfer can be accepted once only, by the intended target email, before expiry. Do not grant direct client UPDATE on `ownership_transfers`.
