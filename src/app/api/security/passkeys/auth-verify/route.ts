@@ -66,12 +66,45 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Passkey verification failed" }, { status: 400 });
   }
 
-  await admin
-    .from("passkeys")
-    .update({ counter: verification.authenticationInfo.newCounter, lastUsedAt: new Date().toISOString() })
-    .eq("id", passkey.id);
+  // Atomically consume every outstanding authentication challenge for this
+  // account. Only the request that actually deletes the challenge it verified
+  // may proceed; concurrent/replayed verifications fail closed.
+  const { data: claimedChallenges, error: claimError } = await admin
+    .from("webauthn_challenges")
+    .delete()
+    .eq("userId", userId)
+    .eq("type", "authentication")
+    .select("id");
 
-  await admin.from("webauthn_challenges").delete().eq("id", challengeRow.id);
+  if (
+    claimError ||
+    !claimedChallenges?.some((challenge: { id: string }) => challenge.id === challengeRow.id)
+  ) {
+    return NextResponse.json(
+      { error: "This sign-in challenge has already been used. Please try again." },
+      { status: 409 }
+    );
+  }
+
+  // Compare-and-set the authenticator counter so two concurrent ceremonies
+  // cannot overwrite a newer counter with an older one.
+  const { data: updatedPasskey, error: counterError } = await admin
+    .from("passkeys")
+    .update({
+      counter: verification.authenticationInfo.newCounter,
+      lastUsedAt: new Date().toISOString(),
+    })
+    .eq("id", passkey.id)
+    .eq("counter", passkey.counter)
+    .select("id")
+    .maybeSingle();
+
+  if (counterError || !updatedPasskey) {
+    return NextResponse.json(
+      { error: "This passkey was used in another sign-in attempt. Please try again." },
+      { status: 409 }
+    );
+  }
 
   const { data: userRow } = await admin.auth.admin.getUserById(userId);
   if (!userRow.user?.email) {
