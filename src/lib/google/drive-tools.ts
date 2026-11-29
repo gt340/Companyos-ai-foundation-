@@ -8,7 +8,7 @@
 // in tools.ts. The AssistantTool import is type-only (erased at compile
 // time), so there is no circular-import problem with tools.ts.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { getValidGoogleAccessToken } from "./token";
 
 interface MinimalCtx {
@@ -279,7 +279,7 @@ export const DRIVE_TOOL_EXECUTORS: Record<string, DriveExecutorFn> = {
 };
 
 // Both Drive tools are read-only, so they run immediately with no Confirm card.
-export const DRIVE_TOOL_DEFINITIONS: AssistantTool[] = [
+export const DRIVE_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "list_drive_files",
     description:
