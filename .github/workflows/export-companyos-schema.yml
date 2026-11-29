@@ -1,0 +1,45 @@
+name: Export CompanyOS production schema (schema only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-schema:
+    if: github.ref == 'refs/heads/security/ceo-action-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Export public schema without data
+        env:
+          SOURCE_DB_URL: ${{ secrets.COMPANYOS_PRODUCTION_DB_URL }}
+        run: |
+          if [ -z "$SOURCE_DB_URL" ]; then
+            echo "Missing repository secret COMPANYOS_PRODUCTION_DB_URL."
+            exit 1
+          fi
+          supabase db dump --db-url "$SOURCE_DB_URL" --schema public --file companyos-production-schema.sql
+
+      - name: Check export is schema-only
+        run: |
+          if grep -Eiq '^(COPY .* FROM stdin;|INSERT INTO )' companyos-production-schema.sql; then
+            echo "Unexpected data statements found; refusing to upload."
+            exit 1
+          fi
+          test -s companyos-production-schema.sql
+          echo "Schema-only export created. No production rows were exported."
+
+      - name: Upload schema artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: companyos-production-schema
+          path: companyos-production-schema.sql
+          if-no-files-found: error
+          retention-days: 3
