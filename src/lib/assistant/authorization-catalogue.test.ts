@@ -2,90 +2,68 @@ import { describe, expect, it } from "vitest";
 import { ASSISTANT_TOOLS } from "./tools";
 import { assertAssistantToolRole } from "./authorization";
 import {
+  CAPABILITY_ROLE_GRANTS,
+  TOOL_CAPABILITIES,
+} from "./capability-policy";
+import {
   assertIntegrationRole,
   INTEGRATION_TOOL_MIN_ROLES,
 } from "../integrations/role-gating";
 
-// Characterization test: this records the existing authorization behavior
-// without changing or approving the proposed future capability policy.
-const MEMBER_MUTATIONS = new Set([
-  "update_profile",
-  "create_crm_company",
-  "update_crm_company",
-  "create_contact",
-  "create_lead",
-  "update_lead",
-  "convert_lead_to_deal",
-  "create_deal",
-  "update_deal",
-  "create_sales_task",
-  "update_sales_task_status",
-  "create_follow_up",
-  "complete_follow_up",
-  "log_communication",
-  "delete_lead",
-  "generate_quotation",
-  "generate_proposal",
-  "send_agent_message",
-  "update_marketing_profile",
-  "create_campaign",
-  "update_campaign",
-  "update_campaign_metrics",
-  "create_content_item",
-  "update_content_item",
-  "create_competitor",
-  "update_competitor",
-]);
+const ROLES = ["OWNER", "ADMIN", "MEMBER", "VIEWER"] as const;
 
-const isAllowed = (toolName: string, role: string, mutating: boolean) =>
-  expect(() => assertAssistantToolRole(toolName, role, mutating)).not.toThrow();
+describe("approved assistant capability policy", () => {
+  it("maps every first-party tool in the approved 90-tool catalogue exactly once", () => {
+    const mappedNames = Object.keys(TOOL_CAPABILITIES);
+    expect(mappedNames).toHaveLength(90);
+    expect(new Set(mappedNames).size).toBe(mappedNames.length);
 
-const isDenied = (toolName: string, role: string, mutating: boolean) =>
-  expect(() => assertAssistantToolRole(toolName, role, mutating)).toThrow(
-    /You don't have permission/
-  );
+    const registeredNames = ASSISTANT_TOOLS.map((tool) => tool.name);
+    expect(new Set(registeredNames).size).toBe(registeredNames.length);
 
-describe("assistant tool authorization catalogue contract", () => {
-  it("has unique tool names and an explicit boolean mutation classification", () => {
-    const names = ASSISTANT_TOOLS.map((tool) => tool.name);
-    expect(new Set(names).size).toBe(names.length);
-    expect(names.length).toBeGreaterThan(0);
-
-    for (const tool of ASSISTANT_TOOLS) {
-      expect(typeof tool.name).toBe("string");
-      expect(tool.name.length).toBeGreaterThan(0);
-      expect(typeof tool.mutating).toBe("boolean");
+    for (const name of mappedNames) {
+      expect(registeredNames).toContain(name);
     }
   });
 
-  it("characterizes current access for every registered tool and role", () => {
-    for (const tool of ASSISTANT_TOOLS) {
-      isAllowed(tool.name, "OWNER", tool.mutating);
-      isAllowed(tool.name, "ADMIN", tool.mutating);
-
-      if (!tool.mutating || MEMBER_MUTATIONS.has(tool.name)) {
-        isAllowed(tool.name, "MEMBER", tool.mutating);
-      } else {
-        isDenied(tool.name, "MEMBER", tool.mutating);
-      }
-
-      if (!tool.mutating || tool.name === "update_profile") {
-        isAllowed(tool.name, "VIEWER", tool.mutating);
-      } else {
-        isDenied(tool.name, "VIEWER", tool.mutating);
-      }
-    }
-  });
-
-  it("enforces the additional integration-specific minimum-role gates", () => {
-    for (const [toolName, allowedRoles] of Object.entries(INTEGRATION_TOOL_MIN_ROLES)) {
-      for (const role of ["OWNER", "ADMIN", "MEMBER", "VIEWER"]) {
-        if (allowedRoles.includes(role as "OWNER" | "ADMIN" | "MEMBER" | "VIEWER")) {
-          expect(() => assertIntegrationRole(toolName, { role })).not.toThrow();
+  it("enforces the approved capability grants across every mapped tool and role", () => {
+    for (const [toolName, capability] of Object.entries(TOOL_CAPABILITIES)) {
+      for (const role of ROLES) {
+        const granted = CAPABILITY_ROLE_GRANTS[capability].includes(role);
+        const assertion = () =>
+          assertAssistantToolRole(toolName, role, true);
+        if (granted) {
+          expect(assertion).not.toThrow();
         } else {
-          expect(() => assertIntegrationRole(toolName, { role })).toThrow(
-            /You don't have permission/
-          );
+          expect(assertion).toThrow(/You don't have permission/);
+        }
+      }
+    }
+  });
+
+  it("fails closed for registered integration tools that are not covered by the approved matrix", () => {
+    const unmapped = ASSISTANT_TOOLS
+      .map((tool) => tool.name)
+      .filter((name) => !Object.hasOwn(TOOL_CAPABILITIES, name));
+
+    expect(unmapped).toHaveLength(24);
+    for (const toolName of unmapped) {
+      for (const role of ROLES) {
+        expect(() => assertAssistantToolRole(toolName, role, false)).toThrow(
+          /no approved capability mapping/
+        );
+      }
+    }
+  });
+
+  it("keeps the integration-specific Owner/Admin gates fail-closed", () => {
+    for (const [toolName, allowedRoles] of Object.entries(INTEGRATION_TOOL_MIN_ROLES)) {
+      for (const role of ROLES) {
+        const assertion = () => assertIntegrationRole(toolName, { role });
+        if (allowedRoles.includes(role)) {
+          expect(assertion).not.toThrow();
+        } else {
+          expect(assertion).toThrow(/You don't have permission/);
         }
       }
     }
@@ -93,16 +71,20 @@ describe("assistant tool authorization catalogue contract", () => {
 
   it("keeps ownership transfer exclusive to the actual OWNER", () => {
     for (const role of ["ADMIN", "MEMBER", "VIEWER"]) {
-      isDenied("initiate_ownership_transfer", role, true);
+      expect(() =>
+        assertAssistantToolRole("initiate_ownership_transfer", role, true)
+      ).toThrow(/Only the Owner can transfer ownership/);
     }
-    isAllowed("initiate_ownership_transfer", "OWNER", true);
+    expect(() =>
+      assertAssistantToolRole("initiate_ownership_transfer", "OWNER", true)
+    ).not.toThrow();
   });
 
-  it("fails closed for malformed or unknown roles across the full catalogue", () => {
-    for (const tool of ASSISTANT_TOOLS) {
+  it("fails closed for malformed and unknown roles", () => {
+    for (const toolName of Object.keys(TOOL_CAPABILITIES)) {
       for (const role of [undefined, null, "", "owner", "SUPERADMIN", 1, {}, []]) {
         expect(() =>
-          assertAssistantToolRole(tool.name, role, tool.mutating)
+          assertAssistantToolRole(toolName, role, false)
         ).toThrow(/You don't have permission/);
       }
     }
