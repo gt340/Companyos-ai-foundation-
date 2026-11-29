@@ -114,7 +114,7 @@ const CEO_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensurePromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
+async function ensurePromptTemplatesSeeded(db: Prisma.TransactionClient) {
   for (const t of CEO_PROMPT_TEMPLATES) {
     await db.promptTemplate.upsert({
       where: {
@@ -229,7 +229,7 @@ const SALES_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureSalesPromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
+async function ensureSalesPromptTemplatesSeeded(db: Prisma.TransactionClient) {
   for (const t of SALES_PROMPT_TEMPLATES) {
     await db.promptTemplate.upsert({
       where: {
@@ -359,7 +359,7 @@ const MARKETING_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureMarketingPromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
+async function ensureMarketingPromptTemplatesSeeded(db: Prisma.TransactionClient) {
   for (const t of MARKETING_PROMPT_TEMPLATES) {
     await db.promptTemplate.upsert({
       where: {
@@ -470,7 +470,7 @@ const FINANCE_PROMPT_TEMPLATES: {
   },
 ];
 
-async function ensureFinancePromptTemplatesSeeded(db: Prisma.TransactionClient, ) {
+async function ensureFinancePromptTemplatesSeeded(db: Prisma.TransactionClient) {
   for (const t of FINANCE_PROMPT_TEMPLATES) {
     await db.promptTemplate.upsert({
       where: {
@@ -3450,7 +3450,7 @@ export async function provisionOrganizationDefaults(organizationId: string): Pro
   await prisma.$transaction(async (tx) => {
     // Serialize setup for this organization. All provisioning writes below use
     // this transaction client, so the lock protects count-then-create defaults.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}))`;
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${organizationId}, 0))`;
 
     await ensurePromptTemplatesSeeded(tx);
     await ensureCeoAgent(tx, organizationId);
@@ -3465,7 +3465,7 @@ export async function provisionOrganizationDefaults(organizationId: string): Pro
     await ensureFinancePromptTemplatesSeeded(tx);
     await ensureFinanceAgent(tx, organizationId);
     await ensureDefaultApprovalThresholds(tx, organizationId);
-  });
+  }, { maxWait: 10_000, timeout: 20_000 });
 }
 
 export async function buildExecutorContext(): Promise<ExecutorContext> {
