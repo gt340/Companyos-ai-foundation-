@@ -25,7 +25,7 @@
 // Executors/definitions are registered via video-tools.ts. The AssistantTool
 // import is type-only, so there is no circular import.
 
-import type { AssistantTool } from "../assistant/tools";
+import type { AssistantToolDefinition } from "../assistant/tools";
 import { prisma } from "@/lib/prisma";
 import { getValidGoogleAccessToken } from "./token";
 
@@ -280,7 +280,7 @@ export const UPLOAD_TOOL_EXECUTORS: Record<string, UploadExecutorFn> = {
 };
 
 // Mutating: always goes through the Confirm card before anything is uploaded.
-export const UPLOAD_TOOL_DEFINITIONS: AssistantTool[] = [
+export const UPLOAD_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
   {
     name: "upload_youtube_video",
     description:
