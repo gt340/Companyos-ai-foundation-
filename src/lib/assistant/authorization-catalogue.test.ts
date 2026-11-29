@@ -6,6 +6,7 @@ import {
   CAPABILITY_ROLE_GRANTS,
   TOOL_CAPABILITIES,
   isPermissionGrantedByCapability,
+  RBAC_PERMISSION_CAPABILITIES,
 } from "../capability-policy";
 import {
   assertIntegrationRole,
@@ -67,25 +68,33 @@ describe("approved assistant capability policy", () => {
     }
   });
 
-  it("reuses shared grants for mapped system RBAC permissions", () => {
-    const mapped = [
-      ["organization.manage", ["OWNER", "ADMIN"]],
-      ["member.invite", ["OWNER", "ADMIN"]],
-      ["role.assign", ["OWNER", "ADMIN"]],
-      ["activity.view", ["OWNER", "ADMIN", "MEMBER", "VIEWER"]],
-      ["notifications.manage", ["OWNER", "ADMIN"]],
-    ] as const;
+  it("reuses shared grants for every existing system RBAC permission", () => {
+    const expected: Record<string, readonly string[]> = {
+      "organization.manage": ["OWNER", "ADMIN"],
+      "organization.delete": ["OWNER"],
+      "company.edit": ["OWNER", "ADMIN", "MEMBER"],
+      "team.manage": ["OWNER", "ADMIN"],
+      "member.invite": ["OWNER", "ADMIN"],
+      "member.remove": ["OWNER", "ADMIN"],
+      "role.assign": ["OWNER", "ADMIN"],
+      "billing.manage": ["OWNER"],
+      "activity.view": ["OWNER", "ADMIN", "MEMBER", "VIEWER"],
+      "notifications.manage": ["OWNER", "ADMIN"],
+    };
 
-    for (const [permission, allowedRoles] of mapped) {
+    expect(Object.keys(RBAC_PERMISSION_CAPABILITIES).sort()).toEqual(
+      Object.keys(expected).sort()
+    );
+
+    for (const [permission, allowedRoles] of Object.entries(expected)) {
       for (const role of ROLES) {
         expect(isPermissionGrantedByCapability(permission, role)).toBe(
-          (allowedRoles as readonly string[]).includes(role)
+          allowedRoles.includes(role)
         );
       }
     }
 
-    expect(isPermissionGrantedByCapability("billing.manage", "OWNER")).toBeUndefined();
-    expect(isPermissionGrantedByCapability("member.remove", "OWNER")).toBeUndefined();
+    expect(isPermissionGrantedByCapability("not.a.permission", "OWNER")).toBeUndefined();
   });
 
   it("keeps the integration-specific Owner/Admin gates fail-closed", () => {
