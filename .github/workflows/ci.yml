@@ -9,6 +9,7 @@ on:
       - main
       - security/phase-2c2-knowledge-write-rbac
       - security/ceo-action-hardening
+      - db/staging-baseline-review
 
 permissions:
   contents: read
