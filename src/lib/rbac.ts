@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import type { Prisma, RoleKey } from "@prisma/client";
+import { isPermissionGrantedByCapability } from "./capability-policy";
 
 /**
  * Central permission catalog attached to each system role at
@@ -74,6 +75,18 @@ export async function hasPermission(membershipId: string, permissionKey: string)
     include: { role: { include: { permissions: { include: { permission: true } } } } },
   });
   if (!membership || !membership.isActive) return false;
+
+  // System roles use the shared capability grants where a permission has an
+  // approved capability mapping. Custom roles and unmapped legacy permissions
+  // retain their organization-specific database grants.
+  if (membership.role.isSystem) {
+    const capabilityGrant = isPermissionGrantedByCapability(
+      permissionKey,
+      membership.role.key
+    );
+    if (capabilityGrant !== undefined) return capabilityGrant;
+  }
+
   return membership.role.permissions.some((rp) => rp.permission.key === permissionKey);
 }
 
