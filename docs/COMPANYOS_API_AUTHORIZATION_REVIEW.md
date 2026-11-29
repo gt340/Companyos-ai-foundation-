@@ -12,6 +12,8 @@
 4. Those workspace writes now use the shared `hasPermission` resolver instead of reading persisted system-role permission rows directly.
 5. Member role changes/removals now use the shared resolver for `role.assign` and `member.remove`.
 6. `getMembership` now returns the associated organization/settings as well as role permissions, so selected-workspace handlers have the organization data they require.
+7. `GET /api/workspace` now returns canonical shared-policy permissions for system roles so frontend permission gating does not rely on stale persisted role-permission rows.
+8. Invitation acceptance now conditionally claims a still-PENDING, unexpired invitation inside the same Prisma transaction as membership creation and the join audit event. Concurrent/replayed requests that fail to claim one row are rejected; a unique-membership race returns 409.
 
 ## CI validation
 
@@ -20,6 +22,8 @@ Latest code validation for the changes above:
 - 14 test files passed
 - 185 tests passed
 - TypeScript type-check passed
+
+The invitation-acceptance and workspace permission-payload changes were committed after that successful run and have a new CI run in progress; they are not yet marked validated in this report.
 
 No merge, deployment, database migration, SQL execution or Production change was performed.
 
@@ -31,7 +35,10 @@ No merge, deployment, database migration, SQL execution or Production change was
 
 ### 2. Invitation acceptance concurrency
 
-`POST /api/invitations/[token]/accept` checks PENDING status before its transaction, then creates the membership and marks the invitation ACCEPTED. Membership creation and status update are transactional, but there is no conditional PENDING-to-ACCEPTED claim inside the transaction. Add a conditional status transition with an affected-row check and concurrency/replay tests. The existing unique membership constraint helps prevent duplicate memberships but should not be treated as the complete replay guard.
+**Implemented on this branch:** `POST /api/invitations/[token]/accept` now conditionally claims a still-PENDING, unexpired invitation inside the same Prisma transaction as membership creation and the join audit event. Concurrent/replayed requests that cannot claim exactly one row are rejected. A unique-membership race returns 409 and rolls back the claim.
+
+Remaining verification: add route-level concurrent acceptance tests against a database test harness. Existing unit tests do not yet exercise the database race.
+
 
 ### 3. Ownership transfer concurrency
 
