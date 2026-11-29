@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { tx, transaction } = vi.hoisted(() => {
-  const tx: any = {
+  const tx = {
     $queryRaw: vi.fn(),
     promptTemplate: { upsert: vi.fn() },
     agent: { upsert: vi.fn() },
