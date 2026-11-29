@@ -75,7 +75,7 @@ export async function POST(request: Request) {
   // A new organization is provisioned here as part of its explicit onboarding flow.
   // Existing organizations are not silently mutated by profile edits.
   if (!membership || membership.role.key === "OWNER") {
-    const { provisionOrganizationDefaults } = await import("@/lib/assistant/tool-executors");
+    const { provisionOrganizationDefaults } = await import("@/lib/organization/provisioning");
     await provisionOrganizationDefaults(organizationId);
   }
 
