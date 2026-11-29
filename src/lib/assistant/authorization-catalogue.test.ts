@@ -81,6 +81,14 @@ describe("approved assistant capability policy", () => {
     ).not.toThrow();
   });
 
+  it("does not treat inherited object properties as approved tool names", () => {
+    for (const toolName of ["__proto__", "constructor", "toString"]) {
+      expect(() =>
+        assertAssistantToolRole(toolName, "OWNER", false)
+      ).toThrow(/no approved capability mapping/);
+    }
+  });
+
   it("fails closed for malformed and unknown roles", () => {
     for (const toolName of Object.keys(TOOL_CAPABILITIES)) {
       for (const role of [undefined, null, "", "owner", "SUPERADMIN", 1, {}, []]) {
