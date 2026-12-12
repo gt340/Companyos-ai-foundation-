@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// Temporary preview-only diagnostic. It returns only whether Prisma's
-// database identity matches the known production Supabase fingerprint.
-// It performs a read-only query and exposes no database identifiers,
-// credentials, host address, user data, raw fingerprint, or raw error.
-const KNOWN_SUPABASE_PRODUCTION_FINGERPRINT =
-  "af207d86361eef3f6497963a9277895c";
+// Preview-only diagnostic. Compare Prisma's connected database with the
+// independently measured CompanyOS staging database fingerprint.
+// The endpoint returns only the comparison result, never the fingerprint,
+// credentials, host address, user data, or raw database error.
+const EXPECTED_STAGING_SUPABASE_FINGERPRINT =
+  "7b53cdb92eb93cbd46a69b068012c5e7";
 
 function classifyPrismaFailure(error: unknown): string {
   const value = error && typeof error === "object"
@@ -44,10 +44,10 @@ export async function GET() {
     return new NextResponse(null, { status: 404 });
   }
 
-  if (!process.env.DATABASE_URL) {
-    console.error("[db-identity] DATABASE_URL is not configured for this deployment");
+  if (!process.env.STAGING_DATABASE_URL) {
+    console.error("[db-identity] STAGING_DATABASE_URL is not configured for this Preview deployment");
     return NextResponse.json(
-      { error: "Prisma database configuration is missing" },
+      { error: "Preview staging database configuration is missing" },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }
@@ -71,13 +71,15 @@ export async function GET() {
       throw new Error("Unexpected database identity result");
     }
 
+    const matchesStaging =
+      prismaFingerprint === EXPECTED_STAGING_SUPABASE_FINGERPRINT;
+
     return NextResponse.json(
       {
         source: "prisma",
-        comparison:
-          prismaFingerprint === KNOWN_SUPABASE_PRODUCTION_FINGERPRINT
-            ? "MATCHES_KNOWN_PRODUCTION_SUPABASE"
-            : "DOES_NOT_MATCH_KNOWN_PRODUCTION_SUPABASE",
+        comparison: matchesStaging
+          ? "MATCHES_EXPECTED_STAGING_SUPABASE"
+          : "DOES_NOT_MATCH_EXPECTED_STAGING_SUPABASE",
       },
       { headers: { "Cache-Control": "no-store, max-age=0" } },
     );
